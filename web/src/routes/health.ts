@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { z } from "zod";
 import type { Env } from "../server";
 
 export const healthRoutes = new Hono<Env>();
@@ -108,6 +109,40 @@ healthRoutes.get("/daily", async (c) => {
     .bind(start, end)
     .all();
   return c.json(rows.results);
+});
+
+// Two equal windows of up to 30 days. Keep missing dates aligned across devices.
+healthRoutes.get("/coach", async (c) => {
+  const end = z.iso.date().safeParse(c.req.query("end") ?? localDate());
+  if (!end.success) return c.json({ error: "Expected YYYY-MM-DD" }, 400);
+  const { results } = await c.env.DB.prepare(`
+    WITH RECURSIVE dates(day) AS (
+      SELECT date(?1, '-59 days') UNION ALL SELECT date(day, '+1 day') FROM dates WHERE day < ?1
+    ), loads AS (
+      SELECT date(start_time_local) AS day, SUM(training_load) AS total
+      FROM activity WHERE date(start_time_local) BETWEEN date(?1, '-59 days') AND ?1 GROUP BY 1
+    )
+    SELECT dates.day, t.score readiness, t.level, s.sleep_time_seconds / 60.0 sleep,
+      s.deep_sleep_seconds / 60.0 deep, s.rem_sleep_seconds / 60.0 rem,
+      COALESCE(h.last_night, h.last_night_avg) hrv, h.baseline_low, h.baseline_upper, h.status,
+      d.resting_heart_rate resting, d.average_stress_level stress,
+      COALESCE(b.most_recent, d.body_battery_most_recent) battery, b.at_wake, b.charged, b.drained,
+      d.total_steps steps, d.daily_step_goal, d.total_kilocalories calories, d.active_kilocalories,
+      d.average_spo2 spo2, d.floors_ascended floors, d.intensity_minutes_goal,
+      d.moderate_intensity_minutes + d.vigorous_intensity_minutes intensity,
+      d.low_stress_seconds, d.medium_stress_seconds, d.high_stress_seconds,
+      CASE WHEN loads.day IS NULL AND d.calendar_date IS NOT NULL THEN 0 ELSE loads.total END AS load
+    FROM dates LEFT JOIN daily_summary d ON d.calendar_date = dates.day
+    LEFT JOIN sleep s ON s.calendar_date = dates.day
+    LEFT JOIN training_readiness t ON t.calendar_date = dates.day
+    LEFT JOIN hrv h ON h.calendar_date = dates.day
+    LEFT JOIN body_battery b ON b.calendar_date = dates.day
+    LEFT JOIN loads ON loads.day = dates.day ORDER BY dates.day
+  `).bind(end.data).all();
+  const age = await c.env.DB.prepare(
+    "SELECT chronological_age, fitness_age FROM fitness_age WHERE calendar_date <= ? ORDER BY calendar_date DESC LIMIT 1"
+  ).bind(end.data).first();
+  return c.json({ days: results, age });
 });
 
 // GET /api/health/dashboard

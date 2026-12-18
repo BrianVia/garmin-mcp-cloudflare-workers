@@ -385,12 +385,27 @@ paths:
           in: query
           required: true
           schema: { $ref: "#/components/schemas/Date" }
+        - name: days
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 30 }
+          description: When present, returns an array of available nights ending on date.
       responses:
         "200":
-          description: Selected wake date, or null if no records
+          description: Selected wake date, or null if no records. An array when days is specified.
         "400": { description: Invalid date }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "503": { description: Oura unavailable }
+
+  /api/health/coach:
+    get:
+      operationId: getCoach
+      tags: [health]
+      summary: Daily Garmin measurements for the last 60 dates, plus latest fitness age
+      parameters:
+        - $ref: "#/components/parameters/end"
+      responses:
+        "200": { description: Calendar-aligned days and latest fitness age }
+        "400": { description: Invalid date }
 
   /api/health/dashboard:
     get:

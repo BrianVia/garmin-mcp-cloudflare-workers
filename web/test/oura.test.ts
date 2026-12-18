@@ -52,3 +52,17 @@ test("distinguishes missing records from upstream errors without leaking details
   expect(res.status).toBe(503);
   expect(await res.json()).toEqual({ error: "Oura unavailable" });
 });
+
+test("range reads follow pagination, limit the window and preserve gaps", async () => {
+  expect((await request(day + "&days=31")).status).toBe(400);
+  globalThis.fetch = async (url) => {
+    const { pathname, searchParams } = new URL(url);
+    expect(searchParams.get("start_date")).toBe("2026-03-06");
+    if (!pathname.endsWith("/sleep")) return Response.json({ data: [] });
+    const more = searchParams.has("next_token");
+    return Response.json({ data: [{ day: more ? day : "2026-03-06", type: "long_sleep" },
+      { day: "2026-03-09", type: "long_sleep" }], next_token: more ? null : "next" });
+  };
+  const nights = await (await request(day + "&days=3")).json();
+  expect(nights.map(n => n.day)).toEqual(["2026-03-06", day]);
+});

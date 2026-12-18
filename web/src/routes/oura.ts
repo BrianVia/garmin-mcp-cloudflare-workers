@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
+import { addDays } from "../brief";
 import { authorized } from "../auth";
 import type { Env } from "../server";
 
@@ -17,22 +18,39 @@ const row = z.object({
   lowest_heart_rate: z.number().nullish(),
 });
 
-async function readNight(day: string, token: string) {
-  const end = new Date(Date.parse(day) + 86400000).toISOString().slice(0, 10);
-  const query = new URLSearchParams({ start_date: day, end_date: end });
+async function readNights(day: string, days: number, token: string) {
+  const start = addDays(day, 1 - days);
   const signal = AbortSignal.timeout(8000);
   async function collection(name: string) {
-    const res = await fetch(`https://api.ouraring.com/v2/usercollection/${name}?${query}`, {
-      headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal,
-    });
-    if (!res.ok) throw new Error("Oura unavailable");
-    const { data } = z.object({ data: z.array(row) }).parse(await res.json());
-    return data.filter((entry) => entry.day === day);
+    const query = new URLSearchParams({ start_date: start, end_date: addDays(day, 1) });
+    const entries: z.infer<typeof row>[] = [];
+    for (let page = 0; page < 5; page++) {
+      const res = await fetch(`https://api.ouraring.com/v2/usercollection/${name}?${query}`, {
+        headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal,
+      });
+      if (!res.ok) throw new Error("Oura unavailable");
+      const { data, next_token } = z.object({
+        data: z.array(row), next_token: z.string().nullish(),
+      }).parse(await res.json());
+      entries.push(...data);
+      if (!next_token) return entries;
+      query.set("next_token", next_token);
+    }
+    throw new Error("Incomplete Oura collection");
   }
 
-  const [[readiness], [sleep], sessions] = await Promise.all([
+  const [readiness, sleep, sessions] = await Promise.all([
     collection("daily_readiness"), collection("daily_sleep"), collection("sleep"),
   ]);
+  return Array.from({ length: days }, (_, i) => {
+    const date = addDays(start, i);
+    return summarize(date, readiness.find(r => r.day === date), sleep.find(r => r.day === date),
+      sessions.filter(r => r.day === date));
+  }).filter(night => night !== null);
+}
+
+type Entry = z.infer<typeof row>;
+function summarize(day: string, readiness: Entry | undefined, sleep: Entry | undefined, sessions: Entry[]) {
   const night = sessions.filter((s) => s.type === "long_sleep")
     .sort((a, b) => (b.total_sleep_duration ?? 0) - (a.total_sleep_duration ?? 0))[0];
   if (!readiness && !sleep && !night) return null;
@@ -51,7 +69,7 @@ async function readNight(day: string, token: string) {
   };
 }
 
-export type OuraNight = NonNullable<Awaited<ReturnType<typeof readNight>>>;
+export type OuraNight = NonNullable<ReturnType<typeof summarize>>;
 
 export const ouraRoutes = new Hono<Env>();
 ouraRoutes.get("/", async (c) => {
@@ -61,9 +79,14 @@ ouraRoutes.get("/", async (c) => {
   }
   const date = z.iso.date().safeParse(c.req.query("date"));
   if (!date.success) return c.json({ error: "Expected YYYY-MM-DD" }, 400);
+  const days = z.coerce.number().int().min(1).max(30).safeParse(c.req.query("days") ?? 1);
+  if (!days.success) return c.json({ error: "Expected 1–30 days" }, 400);
   try {
     const owner = c.env.OURA_TOKENS?.getByName("owner");
-    if (owner) return c.json(await readNight(date.data, await owner.getAccessToken()));
+    if (owner) {
+      const nights = await readNights(date.data, days.data, await owner.getAccessToken());
+      return c.json(c.req.query("days") === undefined ? nights[0] ?? null : nights);
+    }
   } catch {
     // OAuth failures can include upstream response bodies. Never log or return them.
   }
