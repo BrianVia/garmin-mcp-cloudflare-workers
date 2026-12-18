@@ -1,7 +1,48 @@
 import { Hono } from "hono";
+import { z } from "zod";
 import type { Env } from "../server";
 
 export const healthRoutes = new Hono<Env>();
+
+// Buffer both sides of the selected day so a fling needs no network round trip.
+healthRoutes.get("/wall", async (c) => {
+  const date = z.iso.date().safeParse(c.req.query("date") ?? localDate());
+  if (!date.success) return c.json({ error: "Expected YYYY-MM-DD" }, 400);
+  const center = Date.parse(date.data);
+  const start = new Date(center - 80 * 86400000).toISOString().slice(0, 10);
+  const end = new Date(center + 40 * 86400000).toISOString().slice(0, 10);
+  const db = c.env.DB;
+  const [days, activities, age] = await Promise.all([
+    db.prepare(`SELECT d.calendar_date AS day, t.score AS readiness, t.level, t.feedback_short AS feedback,
+        t.recovery_time, COALESCE(b.most_recent, d.body_battery_most_recent) AS battery,
+        COALESCE(b.at_wake, d.body_battery_at_wake) AS wake,
+        COALESCE(b.charged, d.body_battery_charged) AS charged,
+        COALESCE(b.drained, d.body_battery_drained) AS drained,
+        s.sleep_time_seconds AS sleep, s.deep_sleep_seconds AS deep, s.rem_sleep_seconds AS rem,
+        COALESCE(h.last_night, h.last_night_avg) AS hrv, h.status, h.baseline_low, h.baseline_upper,
+        d.resting_heart_rate AS resting, d.average_stress_level AS stress,
+        d.total_steps AS steps, d.daily_step_goal, d.total_kilocalories AS calories, d.active_kilocalories,
+        d.floors_ascended AS floors, d.average_spo2 AS spo2,
+        d.moderate_intensity_minutes + d.vigorous_intensity_minutes AS intensity, d.intensity_minutes_goal,
+        d.low_stress_seconds, d.medium_stress_seconds, d.high_stress_seconds
+      FROM daily_summary d
+      LEFT JOIN training_readiness t USING(calendar_date)
+      LEFT JOIN sleep s USING(calendar_date)
+      LEFT JOIN hrv h USING(calendar_date)
+      LEFT JOIN body_battery b USING(calendar_date)
+      WHERE d.calendar_date BETWEEN ?1 AND ?2 ORDER BY d.calendar_date`).bind(start, end).all(),
+    db.prepare(`SELECT activity_id AS id, activity_name AS name, activity_type AS type,
+        start_time_local AS date, duration_seconds AS duration, distance_meters AS distance,
+        average_hr AS hr, training_load AS load
+      FROM activity WHERE activity_type != '' AND start_time_local < date(?2, '+1 day')
+        AND (start_time_local >= ?1 OR start_time_local = (
+          SELECT MAX(start_time_local) FROM activity WHERE activity_type != '' AND start_time_local < ?1
+        )) ORDER BY start_time_local DESC`).bind(start, end).all(),
+    db.prepare("SELECT fitness_age, chronological_age FROM fitness_age ORDER BY calendar_date DESC LIMIT 1").first(),
+  ]);
+  return c.json({ days: days.results, activities: activities.results, age });
+});
+
 
 const TZ = "America/New_York";
 export function localDate(d: Date = new Date()): string {
