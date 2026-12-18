@@ -4,7 +4,7 @@ import { useQueryState } from "../lib/useQueryState";
 import { useApi } from "../lib/hooks";
 import type { Day } from "../lib/bloom";
 import { Icon } from "../components/Icon";
-import { DateControl, duration, today, validDay } from "./Dashboard";
+import { DateControl, duration, today, validDay } from "../components/DateControl";
 
 function Comparison({ night, day }: { night: OuraNight; day?: Day }) {
   const pairs = [
@@ -21,7 +21,7 @@ function Comparison({ night, day }: { night: OuraNight; day?: Day }) {
       <div><dt>Temperature change</dt><dd>{night.temperature != null ? night.temperature + " °C" : "—"}</dd></div>
     </dl>
     <table>
-      <thead><tr><th>Wake date</th><th>Garmin</th><th>Oura</th></tr></thead>
+      <thead><tr><th>Metric</th><th>Garmin</th><th>Oura</th></tr></thead>
       <tbody>{pairs.map(([label, garmin, oura, unit]) => <tr>
         <td>{label}</td>
         {[garmin, oura].map(n => <td>{n == null ? "—" : n + (unit ? " " + unit : "")}</td>)}

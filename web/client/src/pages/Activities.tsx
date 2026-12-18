@@ -28,11 +28,12 @@ interface ActivityType {
 }
 
 export function Activities() {
+  const [end] = useQueryState("date");
   const [typeFilter, setTypeFilter] = useQueryState("type", "");
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const { data: types } = useApi<ActivityType[]>("/activities/types");
   const { data, loading } = useApi<Activity[]>("/activities", {
-    limit: "50",
+    limit: "50", end,
     ...(typeFilter ? { type: typeFilter } : {}),
   });
 
@@ -46,10 +47,10 @@ export function Activities() {
       <div class="page-header">
         <div class="eyebrow">Field Notes</div>
         <h1>
-          The <em>ledger</em>
+          Activity <em>history</em>
         </h1>
         <div class="dateline" style="margin-top:1rem">
-          <select
+          <select aria-label="Activity type"
             value={typeFilter}
             onChange={(e) => { setTypeFilter((e.target as HTMLSelectElement).value); setExpandedId(null); }}
           >
@@ -59,7 +60,7 @@ export function Activities() {
             ))}
           </select>
           <span class="sep">/</span>
-          <span class="accent">Click a row for detail</span>
+          <span class="accent">{end ? "Through " + formatDate(end) : "Select an activity for details"}</span>
         </div>
       </div>
 
@@ -99,7 +100,7 @@ export function Activities() {
                     style="cursor:pointer"
                   >
                     <td>{formatDate(a.date?.slice(0, 10) ?? "")}</td>
-                    <td>{a.name}</td>
+                    <td><button class="expand" aria-expanded={expandedId === a.id}>{a.name}</button></td>
                     <td><span class="badge badge-blue">{a.type}</span></td>
                     <td>{a.duration_min ? formatDuration(a.duration_min * 60) : "--"}</td>
                     <td>{a.distance_km ? formatDistanceKm(a.distance_km) : "--"}</td>

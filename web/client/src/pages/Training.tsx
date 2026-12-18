@@ -1,3 +1,4 @@
+import { useHistoryWindow } from "../components/DateControl";
 import { useApi } from "../lib/hooks";
 import { round, formatDate, formatDistanceMeters, formatDuration, metersToMiles } from "../lib/format";
 import { MetricCard } from "../components/MetricCard";
@@ -84,7 +85,8 @@ function FactorBar({ label, pct }: { label: string; pct: number }) {
 }
 
 export function Training() {
-  const { data, loading } = useApi<TrainingData>("/health/training", { days: "30" });
+  const range = useHistoryWindow();
+  const { data, loading } = useApi<TrainingData>("/health/training", range);
   const { data: prs } = useApi<PersonalRecord[]>("/health/personal-records");
 
   if (loading) return <div class="loading">Loading...</div>;
@@ -100,10 +102,10 @@ export function Training() {
       <div class="page-header">
         <div class="eyebrow">Adaptation</div>
         <h1>
-          The <em>work</em>
+          Training <em>status</em>
         </h1>
         <div class="dateline">
-          <span>Readiness, endurance, performance</span>
+          <span>{formatDate(range.start)} – {formatDate(range.end)}</span>
           {latestR?.feedback_short && (
             <>
               <span class="sep">/</span>

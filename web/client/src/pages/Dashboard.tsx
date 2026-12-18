@@ -1,3 +1,4 @@
+import { DateControl, duration, shift, today, validDay } from "../components/DateControl";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useApi } from "../lib/hooks";
 import { useQueryState } from "../lib/useQueryState";
@@ -23,27 +24,8 @@ const readings = Object.keys(metrics).slice(0, 6) as Exclude<Metric, "readiness"
 type Activity = { id: number; name: string; type: string; date: string; duration_min: number; distance_km: number };
 type Age = { fitness_age: { fitness_age: number; chronological_age: number } | null };
 
-export const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-export function shift(date: string, count: number) {
-  return new Date(Date.parse(date) + count * 86400000).toISOString().slice(0, 10);
-}
-export const validDay = (date: string) => /^\d{4}-\d\d-\d\d$/.test(date) && Number.isFinite(Date.parse(date)) && shift(date, 0) === date && date <= today();
 const words = (s?: string | null) => s?.replaceAll("_", " ").toLowerCase().replace(/^./, c => c.toUpperCase());
-export const duration = (seconds: number | null) => seconds == null ? "—" : formatMinutes(Math.round(seconds / 60));
 const value = (key: Metric, n: number | null) => key === "sleep" ? duration(n) : n == null ? "—" : Math.round(n);
-
-export function DateControl({ date, change }: { date: string; change: (day: string) => void }) {
-  const now = today();
-  return <div class="when">
-    <button aria-label="Previous day" onClick={() => change(shift(date, -1))}><Icon name="prev" size={16} /></button>
-    <label><Icon name="calendar" size={16} />
-      {date === now ? "Today, " + formatDate(date) : new Date(date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-      <input type="date" aria-label="Portrait date" value={date} max={now} onClick={e => { if (e.isTrusted) e.currentTarget.showPicker?.(); }} onChange={e => { if (validDay(e.currentTarget.value)) change(e.currentTarget.value); }} />
-    </label>
-    <button disabled={date === now} aria-label="Next day" onClick={() => change(shift(date, 1))}><Icon name="next" size={16} /></button>
-    {date !== now && <button onClick={() => change(now)}>Today</button>}
-  </div>;
-}
 
 function Sheet({ close, children, title }: { close: () => void; children: ComponentChildren; title: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -84,11 +66,11 @@ function MetricDetail({ days, metric }: { days: Day[]; metric: Metric }) {
         return <button key={d.date} aria-label={formatDate(d.date) + " " + value(metric, n) + " " + unit}
           onFocus={() => setFocus(i)} onBlur={() => setFocus(undefined)} onPointerEnter={() => setFocus(i)} onClick={() => setFocus(i)}
           aria-pressed={row === d}>
-          <i style={{ height: n == null ? "0%" : 12 + 85 * (n - low) / (max - low || 1) + "%" }} />
+          <i style={{ height: n == null ? "0%" : 97 * n / (max || 1) + "%" }} />
         </button>;
       })}
     </div>
-    <div class="axis"><span>{formatDate(days[0]!.date)}</span><span>{numbers.length ? value(metric, low) + " – " + value(metric, max) : "No readings"}</span><span>{formatDate(day.date)}</span></div>
+    <div class="axis"><span>{formatDate(days[0]!.date)}</span><span>{numbers.length ? "Range " + value(metric, low) + " – " + value(metric, max) : "No readings"}</span><span>{formatDate(day.date)}</span></div>
     {metric in stats && <dl>{stats[metric as keyof typeof stats].map(([label, n]) => <div><dt>{label}</dt><dd>{n ?? "—"}</dd></div>)}</dl>}
     <a class="action" href={href + (href.includes("?") ? "&" : "?") + "date=" + day.date}>Explore {metric === "load" ? "activities" : metrics[metric][0].toLowerCase()} <Icon name="arrow" /></a>
   </div>;
@@ -151,7 +133,7 @@ export function Dashboard() {
   </main>;
 
   const fa = age?.fitness_age;
-  const title = words(day.feedback_short) ?? words(day.level) ?? "Awaiting data";
+  const title = words(day.feedback_short) ?? words(day.level) ?? (day.readiness == null ? "Awaiting data" : "Readiness");
   const extras = [
     ["Steps", day.steps?.toLocaleString(), "steps", day.daily_step_goal && "Goal " + day.daily_step_goal.toLocaleString()],
     ["Intensity", day.intensity, "active_minutes", day.intensity_minutes_goal && "Goal " + day.intensity_minutes_goal + " min"],
@@ -161,12 +143,12 @@ export function Dashboard() {
     ["Fitness age", fa?.fitness_age, null, fa && "Latest · actual " + fa.chronological_age],
   ];
   return <main>
-    <section class="portrait">
+    <section class="portrait" aria-label="Daily health portrait">
       <div class="summary">
         {control}
         <button class="readiness" onClick={() => setDetail("readiness")}>
           <span class="kicker">Training readiness <Icon name="arrow" size={14} /></span>
-          <span class="score">{value("readiness", day.readiness)}<small>/ 100</small></span>
+          <span class="score" aria-live="polite">{value("readiness", day.readiness)}<small>/ 100</small></span>
           <span class="verdict">{title}</span>
         </button>
         {activity && <button class="latest" onClick={() => setDetail("activity")}>

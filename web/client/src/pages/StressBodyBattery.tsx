@@ -1,3 +1,4 @@
+import { useHistoryWindow } from "../components/DateControl";
 import { useApi } from "../lib/hooks";
 import { useQueryState } from "../lib/useQueryState";
 import { round, formatDate } from "../lib/format";
@@ -63,7 +64,7 @@ function IntradayChart({
   const avg = Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 
   const points = data.map((d, i) => ({
-    x: i / (data.length - 1),
+    x: i / Math.max(data.length - 1, 1),
     value: d.value,
     label: formatTime(d.timestamp_gmt),
   }));
@@ -204,9 +205,10 @@ function DayDrilldown({ date }: { date: string }) {
 }
 
 export function StressBodyBattery() {
+  const range = useHistoryWindow();
   const [selectedDate, setSelectedDate] = useQueryState("date", "");
-  const { data: stressData, loading: l1 } = useApi<StressRow[]>("/health/stress", { days: "30" });
-  const { data: batteryData, loading: l2 } = useApi<BatteryRow[]>("/health/body-battery", { days: "30" });
+  const { data: stressData, loading: l1 } = useApi<StressRow[]>("/health/stress", range);
+  const { data: batteryData, loading: l2 } = useApi<BatteryRow[]>("/health/body-battery", range);
 
   if (l1 || l2) return <div class="loading">Loading...</div>;
 
@@ -221,7 +223,7 @@ export function StressBodyBattery() {
           Stress &amp; <em>battery</em>
         </h1>
         <div class="dateline">
-          <span>Last 30 days</span>
+          <span>{formatDate(range.start)} – {formatDate(range.end)}</span>
           <span class="sep">/</span>
           <span class="accent">Select a date for 24h detail</span>
         </div>

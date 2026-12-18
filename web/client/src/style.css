@@ -185,8 +185,9 @@ a:hover { color: var(--teal); }
 }
 
 .page-header h1 em {
-  font-style: normal;
-  color: var(--fg-1);
+  font-family: Georgia, serif;
+  font-style: italic;
+  color: var(--soft);
   font-weight: 400;
 }
 
@@ -237,7 +238,7 @@ a:hover { color: var(--teal); }
 /* ── Cards (borderless, soft, gap-separated) ─────────────── */
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
   gap: 10px;
   background: transparent;
   border: none;
@@ -450,6 +451,8 @@ tr[style*="cursor:pointer"]:hover td {
   background: rgba(242, 239, 232, 0.02);
 }
 
+.expand { background:none; border:none; padding:0; font-size:inherit; color:inherit; }
+
 /* ── Badges (delicate chips) ─────────────────────────────── */
 .badge {
   display: inline-block;
@@ -543,9 +546,10 @@ select {
 
 /* Date pill selector */
 .date-rail {
-  display: inline-flex;
+  display: flex;
   gap: 2px;
-  flex-wrap: wrap;
+  overflow: auto;
+  white-space: nowrap;
   margin-bottom: 1.5rem;
   padding: 4px;
   background: var(--bg-2);
@@ -586,7 +590,9 @@ select {
 }
 
 @media (max-width: 560px) {
-  .cards { grid-template-columns: 1fr; }
+  .card { padding: 14px; min-height: 125px; }
+  .card .value { font-size: 26px; }
+  .card .label { letter-spacing: .04em; }
   .page-header h1 { font-size: 2rem; }
   .panel, .chart-container, .table-wrap { padding: 1.125rem; border-radius: var(--r-md); }
   th, td { padding: 0.625rem 1rem; font-size: 0.8rem; }
@@ -656,6 +662,7 @@ button:hover .kicker svg { transform:translate(2px,-2px); }
 .organism { position:absolute; width:min(51vw, 890px); height:91%; max-height:60vw; top:46%; left:47%; translate:-50% -50%; border-radius:50%; cursor:crosshair; }
 .flower, .flower canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 .flower { animation:unfold .68s var(--ease-out), beat var(--beat) ease-in-out infinite; }
+.flower.shed canvas { animation-play-state:paused; }
 .flower.shed { animation: shed .68s var(--ease-out) forwards; }
 .flower canvas { mix-blend-mode:screen; animation:flow var(--drift) ease-in-out alternate infinite; }
 .flower canvas:nth-child(2) { animation-direction:alternate-reverse; animation-duration:calc(.67 * var(--drift)); }
@@ -763,6 +770,7 @@ dd { font-size:17px; color:white; }
   .latest .kicker { grid-column:span 2; margin-bottom:7px; }
   .activity-name { font-size:16px; margin:0; gap:5px; }
   .timeline { padding-top:14px; }
+  .when button { min-width:34px; min-height:38px; }
   .timeline kbd { display:none; }
   .timeline .row-between > span { font-size:0; }
   .timeline .row-between > span::after { content:"Swipe to explore"; font-size:12px; }
