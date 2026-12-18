@@ -63,7 +63,7 @@ function IntradayChart({
   const avg = Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 
   const points = data.map((d, i) => ({
-    x: i / (data.length - 1),
+    x: i / Math.max(1, data.length - 1),
     value: d.value,
     label: formatTime(d.timestamp_gmt),
   }));
@@ -106,20 +106,20 @@ function StressBreakdown({ low, med, high }: { low: number; med: number; high: n
     <div class="chart-container">
       <h3>Stress Breakdown</h3>
       <div style="display:flex;height:28px;overflow:hidden;gap:1px;margin-bottom:0.875rem;background:var(--ink-raised)">
-        <div style={`width:${pct(low)}%;background:var(--moss);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:0.6875rem;font-weight:500;color:var(--ink);letter-spacing:0.05em`}>
+        <div style={`width:${pct(low)}%;background:var(--mint);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:0.6875rem;font-weight:500;color:var(--ink);letter-spacing:0.05em`}>
           {pct(low)}%
         </div>
-        <div style={`width:${pct(med)}%;background:var(--ochre);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:0.6875rem;font-weight:500;color:var(--ink);letter-spacing:0.05em`}>
+        <div style={`width:${pct(med)}%;background:var(--amber);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:0.6875rem;font-weight:500;color:var(--ink);letter-spacing:0.05em`}>
           {pct(med)}%
         </div>
-        <div style={`width:${pct(high)}%;background:var(--crimson);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:0.6875rem;font-weight:500;color:var(--bone);letter-spacing:0.05em`}>
+        <div style={`width:${pct(high)}%;background:var(--coral);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:0.6875rem;font-weight:500;color:var(--ink);letter-spacing:0.05em`}>
           {pct(high)}%
         </div>
       </div>
-      <div style="display:flex;gap:2rem;font-family:var(--font-mono);font-size:0.75rem;letter-spacing:0.08em;text-transform:uppercase">
-        <span style="color:var(--moss)">Low · {fmt(low)}</span>
-        <span style="color:var(--ochre)">Medium · {fmt(med)}</span>
-        <span style="color:var(--crimson)">High · {fmt(high)}</span>
+      <div style="display:flex;flex-wrap:wrap;gap:.75rem;font-family:var(--font-mono);font-size:0.75rem;letter-spacing:0.08em;text-transform:uppercase">
+        <span style="color:var(--mint)">Low · {fmt(low)}</span>
+        <span style="color:var(--amber)">Medium · {fmt(med)}</span>
+        <span style="color:var(--coral)">High · {fmt(high)}</span>
       </div>
     </div>
   );
@@ -204,26 +204,26 @@ function DayDrilldown({ date }: { date: string }) {
 }
 
 export function StressBodyBattery() {
-  const [selectedDate, setSelectedDate] = useQueryState("date", "");
-  const { data: stressData, loading: l1 } = useApi<StressRow[]>("/health/stress", { days: "30" });
-  const { data: batteryData, loading: l2 } = useApi<BatteryRow[]>("/health/body-battery", { days: "30" });
+  const [end] = useQueryState("end");
+  const [date, setSelectedDate] = useQueryState("date");
+  const { data: stressData, loading: l1 } = useApi<StressRow[]>("/health/stress", { days: "30", end });
+  const { data: batteryData, loading: l2 } = useApi<BatteryRow[]>("/health/body-battery", { days: "30", end });
 
   if (l1 || l2) return <div class="loading">Loading...</div>;
 
-  const latestStress = stressData?.[stressData.length - 1];
-  const latestBattery = batteryData?.[batteryData.length - 1];
+  const selectedDate = date || stressData?.at(-1)?.calendar_date || batteryData?.at(-1)?.calendar_date;
+  const latestStress = stressData?.find((d) => d.calendar_date === selectedDate);
+  const latestBattery = batteryData?.find((d) => d.calendar_date === selectedDate);
 
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">Reservoirs</div>
-        <h1>
-          Stress &amp; <em>battery</em>
-        </h1>
+        <div class="eyebrow">Recovery</div>
+        <h1>Stress &amp; Body Battery</h1>
         <div class="dateline">
-          <span>Last 30 days</span>
+          <span>30 days{end && ` through ${formatDate(end)}`}</span>
           <span class="sep">/</span>
-          <span class="accent">Select a date for 24h detail</span>
+          <span class="accent">24h detail{selectedDate && ` · ${formatDate(selectedDate)}`}</span>
         </div>
       </div>
 
@@ -254,7 +254,8 @@ export function StressBodyBattery() {
           {[...stressData].reverse().map((d) => (
             <button
               key={d.calendar_date}
-              onClick={() => setSelectedDate(selectedDate === d.calendar_date ? "" : d.calendar_date)}
+              aria-pressed={selectedDate === d.calendar_date}
+              onClick={() => setSelectedDate(d.calendar_date)}
               class={selectedDate === d.calendar_date ? "active" : ""}
             >
               {formatDate(d.calendar_date)}
@@ -298,8 +299,8 @@ export function StressBodyBattery() {
                   <td>{b?.highest ?? "--"}</td>
                   <td>{b?.lowest ?? "--"}</td>
                   <td>{b?.at_wake ?? "--"}</td>
-                  <td style="color:#22c55e">{b?.charged ? `+${b.charged}` : "--"}</td>
-                  <td style="color:#ef4444">{b?.drained ? `-${b.drained}` : "--"}</td>
+                  <td style="color:var(--mint)">{b?.charged ? `+${b.charged}` : "--"}</td>
+                  <td style="color:var(--coral)">{b?.drained ? `-${b.drained}` : "--"}</td>
                 </tr>
               );
             })}

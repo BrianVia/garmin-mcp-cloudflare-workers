@@ -81,7 +81,7 @@ function HrDayChart({ data, height = 120 }: { data: IntradayPoint[]; height?: nu
   const avg = Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 
   const points = data.map((d, i) => ({
-    x: i / (data.length - 1),
+    x: i / Math.max(1, data.length - 1),
     value: d.value,
     label: `${formatTime(d.timestamp_gmt)} — Z${getZone(d.value) + 1}`,
   }));
@@ -151,46 +151,43 @@ function HrDayChart({ data, height = 120 }: { data: IntradayPoint[]; height?: nu
 }
 
 export function HeartRate() {
-  const [selectedDate, setSelectedDate] = useQueryState("date", "");
-  const { data, loading } = useApi<HrRow[]>("/health/heart-rate", { days: "30" });
-  const { data: detail } = useApi<HrDetail | null>(
-    selectedDate ? `/health/heart-rate/${selectedDate}` : "/health/heart-rate",
-    selectedDate ? undefined : { days: "0" }
-  );
+  const [end] = useQueryState("end");
+  const [date, setSelectedDate] = useQueryState("date");
+  const { data, loading } = useApi<HrRow[]>("/health/heart-rate", { days: "30", end });
+  const selectedDate = date || data?.at(-1)?.calendar_date;
+  const { data: detail } = useApi<HrDetail>(selectedDate ? `/health/heart-rate/${selectedDate}` : "");
 
   if (loading) return <div class="loading">Loading...</div>;
   if (!data?.length) return <div class="loading">No heart rate data</div>;
 
-  const latest = data[data.length - 1]!;
+  const latest = data.find((d) => d.calendar_date === selectedDate);
 
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">The Engine</div>
-        <h1>
-          Heart <em>rate</em>
-        </h1>
+        <div class="eyebrow">Cardiovascular</div>
+        <h1>Heart rate</h1>
         <div class="dateline">
-          <span>Last 30 days</span>
+          <span>30 days{end && ` through ${formatDate(end)}`}</span>
           <span class="sep">/</span>
-          <span class="accent">Select a date for 24h detail</span>
+          <span class="accent">24h detail{selectedDate && ` · ${formatDate(selectedDate)}`}</span>
         </div>
       </div>
 
       <div class="cards">
-        <MetricCard label="Resting HR" value={latest.resting_hr ?? "--"} unit="bpm" color="var(--color-hr)">
+        <MetricCard label="Resting HR" value={latest?.resting_hr ?? "--"} unit="bpm" color="var(--color-hr)">
           <Sparkline data={data.map((d) => d.resting_hr).filter(Boolean) as number[]} color="var(--color-hr)" />
         </MetricCard>
 
-        <MetricCard label="Min HR" value={latest.min_hr ?? "--"} unit="bpm" color="#3b82f6">
-          <Sparkline data={data.map((d) => d.min_hr).filter(Boolean) as number[]} color="#3b82f6" />
+        <MetricCard label="Min HR" value={latest?.min_hr ?? "--"} unit="bpm" color="var(--slate)">
+          <Sparkline data={data.map((d) => d.min_hr).filter(Boolean) as number[]} color="var(--slate)" />
         </MetricCard>
 
-        <MetricCard label="Max HR" value={latest.max_hr ?? "--"} unit="bpm" color="#ef4444">
-          <Sparkline data={data.map((d) => d.max_hr).filter(Boolean) as number[]} color="#ef4444" />
+        <MetricCard label="Max HR" value={latest?.max_hr ?? "--"} unit="bpm" color="var(--coral)">
+          <Sparkline data={data.map((d) => d.max_hr).filter(Boolean) as number[]} color="var(--coral)" />
         </MetricCard>
 
-        <MetricCard label="Avg HR" value={latest.avg_hr != null ? round(latest.avg_hr) : "--"} unit="bpm" color="var(--color-stress)">
+        <MetricCard label="Avg HR" value={latest?.avg_hr != null ? round(latest.avg_hr) : "--"} unit="bpm" color="var(--color-stress)">
           <Sparkline data={data.map((d) => d.avg_hr).filter(Boolean) as number[]} color="var(--color-stress)" />
         </MetricCard>
       </div>
@@ -200,7 +197,8 @@ export function HeartRate() {
         {[...data].reverse().map((d) => (
           <button
             key={d.calendar_date}
-            onClick={() => setSelectedDate(selectedDate === d.calendar_date ? "" : d.calendar_date)}
+            aria-pressed={selectedDate === d.calendar_date}
+            onClick={() => setSelectedDate(d.calendar_date)}
             class={selectedDate === d.calendar_date ? "active" : ""}
           >
             {formatDate(d.calendar_date)}
@@ -208,7 +206,7 @@ export function HeartRate() {
         ))}
       </div>
 
-      {selectedDate && detail && 'heart_rate' in detail && detail.heart_rate?.length > 0 && (
+      {selectedDate && detail && detail.heart_rate.length > 0 && (
         <>
           <CopyButtons data={{ ...detail, date: selectedDate }} buildMarkdown={buildHrMarkdown} />
           <HrDayChart data={detail.heart_rate} />

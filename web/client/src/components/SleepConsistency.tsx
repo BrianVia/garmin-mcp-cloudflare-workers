@@ -49,8 +49,6 @@ export function SleepConsistency({ data }: Props) {
 
   const barHeight = 16;
   const gap = 4;
-  const chartHeight = entries.length * (barHeight + gap);
-  const w = 100;
 
   return (
     <div class="chart-container">
@@ -62,21 +60,14 @@ export function SleepConsistency({ data }: Props) {
       </div>
 
       <div style="position:relative;overflow-x:auto">
-        {/* Hour labels */}
-        <div style="display:flex;justify-content:space-between;margin-bottom:0.5rem;padding-left:60px">
-          {Array.from({ length: Math.ceil(hourRange) + 1 }, (_, i) => {
-            const h = minHour + i;
-            const displayH = h < 0 ? h + 24 : h;
-            return (
-              <span key={i} style="font-size:0.65rem;color:var(--text-dim);min-width:40px;text-align:center">
-                {formatHour(displayH)}
-              </span>
-            );
-          })}
+        <div class="sleep-axis">
+          {[minHour, (minHour + maxHour) / 2, maxHour].map((hour) => (
+            <span key={hour}>{formatHour((hour + 24) % 24)}</span>
+          ))}
         </div>
 
         {/* Bars */}
-        {entries.map((e, i) => {
+        {entries.map((e) => {
           const left = ((e.bed - minHour) / hourRange) * 100;
           const width = ((e.wake - e.bed) / hourRange) * 100;
           return (
@@ -94,7 +85,7 @@ export function SleepConsistency({ data }: Props) {
                     left: `${left}%`,
                     width: `${width}%`,
                     height: "100%",
-                    background: "var(--color-sleep)",
+                    background: "linear-gradient(90deg, var(--indigo), var(--color-sleep))",
                     borderRadius: "3px",
                     opacity: 0.7,
                   }}

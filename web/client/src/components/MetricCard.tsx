@@ -29,11 +29,11 @@ export function MetricCard({ label, value, unit, sub, color, href, children }: P
 
   if (href) {
     return (
-      <a href={href} class="card card-link">
+      <a href={href} class="card card-link" style={{ "--signal": color }}>
         {inner}
       </a>
     );
   }
 
-  return <div class="card">{inner}</div>;
+  return <div class="card" style={{ "--signal": color }}>{inner}</div>;
 }

@@ -6,7 +6,7 @@ interface Props {
   height?: number;
 }
 
-export function Sparkline({ data, color = "var(--rust)", height = 38 }: Props) {
+export function Sparkline({ data, color = "var(--coral)", height = 38 }: Props) {
   const gradId = `spark-${useId()}`;
   if (!data.length) return null;
 

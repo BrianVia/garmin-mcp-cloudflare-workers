@@ -23,6 +23,10 @@ interface Props {
 export function InteractiveChart({ series, height = 100, showFill = true, children }: Props) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const first = series[0];
+  if (!first?.points.length) return null;
+  const index = Math.min(hoverIdx ?? 0, first.points.length - 1);
+  const point = first.points[index]!;
   const w = 1000;
   const pad = 4;
 
@@ -35,7 +39,7 @@ export function InteractiveChart({ series, height = 100, showFill = true, childr
   const toY = (v: number) => height - pad - ((v - min) / range) * (height - pad * 2);
   const toX = (x: number) => pad + x * (w - pad * 2);
 
-  function handleMouseMove(e: MouseEvent) {
+  function scrub(e: PointerEvent) {
     const svg = svgRef.current;
     if (!svg || !series[0]?.points.length) return;
     const rect = svg.getBoundingClientRect();
@@ -63,14 +67,35 @@ export function InteractiveChart({ series, height = 100, showFill = true, childr
       <svg
         ref={svgRef}
         viewBox={`0 0 ${w} ${height}`}
-        style={`width:100%;height:${height}px;cursor:crosshair`}
+        style={`width:100%;height:${height}px;cursor:crosshair;touch-action:pan-y`}
         preserveAspectRatio="none"
-        onMouseMove={handleMouseMove}
-        onMouseLeave={() => setHoverIdx(null)}
+        role="slider"
+        tabIndex={0}
+        aria-label={first.label}
+        aria-valuemin={0}
+        aria-valuemax={first.points.length - 1}
+        aria-valuenow={index}
+        aria-valuetext={`${point.label ?? ""} ${point.value}${first.unit}`}
+        onPointerMove={scrub}
+        onPointerDown={scrub}
+        onPointerLeave={(e) => { if (e.pointerType === "mouse") setHoverIdx(null); }}
+        onFocus={() => setHoverIdx((i) => i ?? 0)}
+        onBlur={() => setHoverIdx(null)}
+        onKeyDown={(e) => {
+          const next: Record<string, number> = {
+            ArrowLeft: index - 1, ArrowDown: index - 1, Home: 0,
+            ArrowRight: index + 1, ArrowUp: index + 1, End: first.points.length - 1,
+          };
+          const target = next[e.key];
+          if (target == null) return;
+          e.preventDefault();
+          setHoverIdx(Math.max(0, Math.min(target, first.points.length - 1)));
+        }}
       >
         {children}
 
         {series.map((s, si) => {
+          if (!s.points.length) return null;
           const linePoints = s.points.map((p) => `${toX(p.x)},${toY(p.value)}`).join(" ");
           const fillPoints = [
             `${toX(s.points[0]!.x)},${height}`,
@@ -134,11 +159,10 @@ export function InteractiveChart({ series, height = 100, showFill = true, childr
             pointerEvents: "none",
             zIndex: 10,
             minWidth: "100px",
-            boxShadow: "var(--shadow-elevated)",
           }}
         >
           {series[0]!.points[hoverIdx]!.label && (
-            <div style="color:var(--text-dim);font-size:0.65rem;margin-bottom:0.25rem;font-family:var(--font-body)">
+            <div style="color:var(--text-dim);font-size:0.65rem;margin-bottom:0.25rem;font-family:var(--font)">
               {series[0]!.points[hoverIdx]!.label}
             </div>
           )}

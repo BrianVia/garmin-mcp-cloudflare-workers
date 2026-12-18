@@ -82,7 +82,7 @@ function TrendChart({ data, color, label, unit, height = 140 }: { data: Array<{ 
   const unitSuffix = unit ? ` ${unit}` : "";
 
   const points = data.map((d, i) => ({
-    x: i / (data.length - 1),
+    x: i / Math.max(1, data.length - 1),
     value: d.value,
     label: d.period,
   }));
@@ -93,7 +93,7 @@ function TrendChart({ data, color, label, unit, height = 140 }: { data: Array<{ 
         series={[{ points, color, label: label ?? "Value", unit: unitSuffix }]}
         height={height}
       />
-      <div style="display:flex;justify-content:space-between;font-size:0.65rem;color:var(--text-dim);margin-top:0.25rem">
+      <div style="display:flex;justify-content:space-between;font-size:0.75rem;flex-wrap:wrap;gap:0.5rem;color:var(--text-dim);margin-top:0.5rem">
         <span>{data[0]!.period}</span>
         <span>min: {round(min)}{unitSuffix} · avg: {round(values.reduce((a, b) => a + b, 0) / values.length)}{unitSuffix} · max: {round(max)}{unitSuffix}</span>
         <span>{data[data.length - 1]!.period}</span>
@@ -136,12 +136,10 @@ export function Trends() {
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">The Long View</div>
-        <h1>
-          Over <em>time</em>
-        </h1>
+        <div class="eyebrow">History</div>
+        <h1>Trends</h1>
         <div class="dateline" style="margin-top:1rem">
-          <select
+          <select aria-label="Metric"
             value={metric}
             onChange={(e) => setMetric((e.target as HTMLSelectElement).value)}
           >
@@ -153,7 +151,7 @@ export function Trends() {
               </optgroup>
             ))}
           </select>
-          <select
+          <select aria-label="Group by"
             value={period}
             onChange={(e) => setPeriod((e.target as HTMLSelectElement).value)}
           >
@@ -161,7 +159,7 @@ export function Trends() {
             <option value="week">Weekly</option>
             <option value="month">Monthly</option>
           </select>
-          <select
+          <select aria-label="Comparison metric"
             value={compare}
             onChange={(e) => setCompare((e.target as HTMLSelectElement).value)}
           >

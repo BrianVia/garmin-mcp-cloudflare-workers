@@ -67,8 +67,8 @@ export function round(n: number | null | undefined, decimals = 1): string {
 
 export function formatMinutes(min: number | null | undefined): string {
   if (min == null) return "--";
-  const h = Math.floor(min / 60);
-  const m = Math.round(min % 60);
+  const h = Math.floor(Math.round(min) / 60);
+  const m = Math.round(min) % 60;
   if (h === 0) return `${m}m`;
   return `${h}h ${m}m`;
 }

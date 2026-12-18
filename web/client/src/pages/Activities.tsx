@@ -1,4 +1,3 @@
-import { useState } from "preact/hooks";
 import { useApi } from "../lib/hooks";
 import { useQueryState } from "../lib/useQueryState";
 import { formatDate, formatDistanceKm, formatDuration, formatPace, kmToMiles, round } from "../lib/format";
@@ -29,10 +28,11 @@ interface ActivityType {
 
 export function Activities() {
   const [typeFilter, setTypeFilter] = useQueryState("type", "");
-  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [expandedId, setExpandedId] = useQueryState("id");
+  const [end] = useQueryState("end");
   const { data: types } = useApi<ActivityType[]>("/activities/types");
   const { data, loading } = useApi<Activity[]>("/activities", {
-    limit: "50",
+    limit: "50", end,
     ...(typeFilter ? { type: typeFilter } : {}),
   });
 
@@ -44,14 +44,12 @@ export function Activities() {
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">Field Notes</div>
-        <h1>
-          The <em>ledger</em>
-        </h1>
+        <div class="eyebrow">Movement</div>
+        <h1>Activities</h1>
         <div class="dateline" style="margin-top:1rem">
-          <select
+          <select aria-label="Activity type"
             value={typeFilter}
-            onChange={(e) => { setTypeFilter((e.target as HTMLSelectElement).value); setExpandedId(null); }}
+            onChange={(e) => setTypeFilter(e.currentTarget.value)}
           >
             <option value="">All types</option>
             {types?.map((t) => (
@@ -59,7 +57,7 @@ export function Activities() {
             ))}
           </select>
           <span class="sep">/</span>
-          <span class="accent">Click a row for detail</span>
+          <span class="accent">{end ? `Through ${formatDate(end)}` : "Select an activity for details"}</span>
         </div>
       </div>
 
@@ -95,11 +93,11 @@ export function Activities() {
                 <>
                   <tr
                     key={a.id}
-                    onClick={() => setExpandedId(expandedId === a.id ? null : a.id)}
+                    onClick={() => setExpandedId(expandedId === String(a.id) ? "" : String(a.id))}
                     style="cursor:pointer"
                   >
                     <td>{formatDate(a.date?.slice(0, 10) ?? "")}</td>
-                    <td>{a.name}</td>
+                    <td><button class="row-action" aria-expanded={expandedId === String(a.id)}>{a.name || a.type}</button></td>
                     <td><span class="badge badge-blue">{a.type}</span></td>
                     <td>{a.duration_min ? formatDuration(a.duration_min * 60) : "--"}</td>
                     <td>{a.distance_km ? formatDistanceKm(a.distance_km) : "--"}</td>
@@ -108,7 +106,7 @@ export function Activities() {
                     <td>{a.training_load ?? "--"}</td>
                     <td>{a.aerobic_te ?? "--"}</td>
                   </tr>
-                  {expandedId === a.id && (
+                  {expandedId === String(a.id) && (
                     <tr key={`${a.id}-detail`}>
                       <td colspan={9} style="padding:0;background:var(--bg-card)">
                         <ActivityDetail id={a.id} />
