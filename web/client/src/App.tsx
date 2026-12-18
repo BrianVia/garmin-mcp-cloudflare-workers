@@ -1,6 +1,6 @@
 import { LocationProvider, Router, Route } from "preact-iso";
 import { Nav } from "./components/Nav";
-import { Dashboard } from "./pages/Dashboard";
+import { Dashboard, Compare } from "./pages/Dashboard";
 import { Sleep } from "./pages/Sleep";
 import { Activities } from "./pages/Activities";
 import { Training } from "./pages/Training";
@@ -15,6 +15,7 @@ export function App() {
         <Nav />
         <Router>
           <Route path="/" component={Dashboard} />
+          <Route path="/oura" component={Compare} />
           <Route path="/sleep" component={Sleep} />
           <Route path="/activities" component={Activities} />
           <Route path="/training" component={Training} />

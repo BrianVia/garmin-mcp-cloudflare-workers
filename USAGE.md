@@ -201,14 +201,28 @@ All routes use `Authorization: Bearer $MCP_BEARER`:
 - `SYNC_TOKEN` also works for the `/sync` routes. via-server uses it.
 - `GET /brief` returns the morning brief.
 - `GET /api/oura?date=YYYY-MM-DD` compares the selected wake date. Unlock on the overview
-  with the existing **Garmin** MCP bearer. This credential also controls sync. Use only
-  on the trusted dashboard. Lock or leave the overview to clear it from memory.
+  or `/oura` with the existing **Garmin** MCP bearer. This credential also controls sync.
+  Use only on the trusted dashboard. Add `&days=30` to get available nights for the
+  30 days ending on the selected date. The supported range is 1–30 days.
+  Lock, navigate away or change dates to clear the private comparison from memory.
 
 The Garmin dashboard stays public. The private Oura route uses the existing `oura-mcp`
 Worker’s `OuraTokens` object named `owner` in the same Cloudflare account. It fetches
 three collections on demand without storing Oura records or credentials in Garmin D1.
 Only the longest long sleep is used. Oura resting HR is the lowest HR during that sleep.
 See `/docs` for the dashboard API.
+
+## Ask coach
+
+Press `/` on the overview to ask a question. Try “How did I sleep this week vs last?”,
+“Am I recovered enough to run hard today?” or “HRV Garmin vs Oura last 30 days”.
+Follow up with “What about 14 days?” to change the window. Weeks are rolling seven-day
+windows ending on the selected date. Training load sums recorded activities. Device
+averages use paired wake dates only.
+
+The coach recognizes metrics and ranges locally. It never sends the question to a model.
+Pins store only metric, window length and device choice in localStorage. Reopening the
+dashboard recalculates pins using the latest readings. Oura pins require a fresh unlock.
 
 ## Gotchas
 
