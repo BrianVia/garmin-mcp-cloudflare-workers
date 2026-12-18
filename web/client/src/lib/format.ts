@@ -72,3 +72,9 @@ export function formatMinutes(min: number | null | undefined): string {
   if (h === 0) return `${m}m`;
   return `${h}h ${m}m`;
 }
+
+// Garmin's GMT fields can omit the zone, which Date.parse would interpret as local time.
+export function parseGmt(timestamp: string): number {
+  const iso = timestamp.replace(" ", "T");
+  return Date.parse(/[zZ]$|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + "Z");
+}

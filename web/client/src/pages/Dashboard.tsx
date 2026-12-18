@@ -1,5 +1,5 @@
 import { DateControl, duration, shift, today, validDay } from "../components/DateControl";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useApi } from "../lib/hooks";
 import { useQueryState } from "../lib/useQueryState";
 import { formatDate, formatDistanceKm, formatMinutes } from "../lib/format";
@@ -111,7 +111,7 @@ export function Dashboard() {
   useEffect(() => {
     if (date < start || date > end) setEnd(date >= shift(today(), -13) ? today() : date);
   }, [date]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     function arrow(e: KeyboardEvent) {
       if (detail || e.altKey || e.metaKey || e.ctrlKey || e.target instanceof HTMLInputElement) return;
       if (e.key === "ArrowLeft") change(shift(date, -1));

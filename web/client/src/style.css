@@ -772,7 +772,7 @@ dd { font-size:17px; color:white; }
   .activity-name { font-size:16px; margin:0; gap:5px; }
   .timeline { padding-top:14px; }
   .when button { min-width:34px; min-height:38px; }
-  .timeline kbd { display:none; }
+  .timeline kbd, .sleep-hour { display:none; }
   .timeline .row-between > span { font-size:0; }
   .timeline .row-between > span::after { content:"Swipe to explore"; font-size:12px; }
   .gallery { grid-auto-columns:calc((100% - 16px)/5); gap:4px; scrollbar-width:none; }
