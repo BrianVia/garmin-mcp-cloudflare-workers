@@ -248,6 +248,10 @@ export function Sleep() {
                   onClick={() =>
                     setExpandedDate(expandedDate === d.calendar_date ? "" : d.calendar_date)
                   }
+                  tabIndex={0}
+                  onKeyDown={e => {
+                    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); }
+                  }}
                   style="cursor:pointer"
                 >
                   <td>{formatDate(d.calendar_date)}</td>

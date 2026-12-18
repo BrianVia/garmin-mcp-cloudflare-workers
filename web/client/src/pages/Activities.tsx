@@ -96,6 +96,10 @@ export function Activities() {
                   <tr
                     key={a.id}
                     onClick={() => setExpandedId(expandedId === a.id ? null : a.id)}
+                    tabIndex={0}
+                    onKeyDown={e => {
+                      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); }
+                    }}
                     style="cursor:pointer"
                   >
                     <td>{formatDate(a.date?.slice(0, 10) ?? "")}</td>
