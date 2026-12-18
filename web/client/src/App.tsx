@@ -1,7 +1,8 @@
 import { LocationProvider, Router, Route } from "preact-iso";
-import { Nav } from "./components/Nav";
+import { Nav, Shell } from "./components/Nav";
 import { Dashboard } from "./pages/Dashboard";
 import { Sleep } from "./pages/Sleep";
+import { Oura } from "./pages/Oura";
 import { Activities } from "./pages/Activities";
 import { Training } from "./pages/Training";
 import { Trends } from "./pages/Trends";
@@ -13,15 +14,19 @@ export function App() {
     <LocationProvider>
       <div class="app">
         <Nav />
-        <Router>
-          <Route path="/" component={Dashboard} />
-          <Route path="/sleep" component={Sleep} />
-          <Route path="/activities" component={Activities} />
-          <Route path="/training" component={Training} />
-          <Route path="/heart-rate" component={HeartRate} />
-          <Route path="/stress" component={StressBodyBattery} />
-          <Route path="/trends" component={Trends} />
-        </Router>
+        <main>
+          <Router>
+            <Route path="/oura" component={Oura} />
+            <Route path="/" component={Dashboard} />
+            <Route path="/sleep" component={Sleep} />
+            <Route path="/activities" component={Activities} />
+            <Route path="/training" component={Training} />
+            <Route path="/heart-rate" component={HeartRate} />
+            <Route path="/stress" component={StressBodyBattery} />
+            <Route path="/trends" component={Trends} />
+          </Router>
+        </main>
+        <Shell />
       </div>
     </LocationProvider>
   );
