@@ -200,8 +200,15 @@ All routes use `Authorization: Bearer $MCP_BEARER`:
 - `PUT /sync/session` replaces the Garmin cookies.
 - `SYNC_TOKEN` also works for the `/sync` routes. via-server uses it.
 - `GET /brief` returns the morning brief.
+- `GET /api/oura?date=YYYY-MM-DD` compares the selected wake date. Unlock on the overview
+  with the existing **Garmin** MCP bearer. This credential also controls sync. Use only
+  on the trusted dashboard. Lock or leave the overview to clear it from memory.
 
-The public dashboard API (`/api/*`) is documented at `/docs`.
+The Garmin dashboard stays public. The private Oura route uses the existing `oura-mcp`
+Worker’s `OuraTokens` object named `owner` in the same Cloudflare account. It fetches
+three collections on demand without storing Oura records or credentials in Garmin D1.
+Only the longest long sleep is used. Oura resting HR is the lowest HR during that sleep.
+See `/docs` for the dashboard API.
 
 ## Gotchas
 
