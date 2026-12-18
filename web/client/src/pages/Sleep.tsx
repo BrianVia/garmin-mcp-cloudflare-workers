@@ -218,6 +218,10 @@ export function Sleep() {
         </MetricCard>
       </div>
 
+      {expandedDate && !data.some(d => d.calendar_date === expandedDate) && (
+        <section class="panel"><h2>{expandedDate}</h2><NightDetail date={expandedDate} /></section>
+      )}
+
       {/* Sleep consistency chart */}
       {consistency && consistency.length > 0 && (
         <SleepConsistency data={consistency} />
@@ -250,7 +254,7 @@ export function Sleep() {
                   }
                   style="cursor:pointer"
                 >
-                  <td>{formatDate(d.calendar_date)}</td>
+                  <td><button class="expand" aria-expanded={expandedDate === d.calendar_date}>{formatDate(d.calendar_date)}</button></td>
                   <td>{round(d.sleep_hours)}h</td>
                   <td>{formatMinutes(d.deep_min)}</td>
                   <td>{formatMinutes(d.light_min)}</td>

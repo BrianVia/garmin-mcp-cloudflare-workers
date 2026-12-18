@@ -100,7 +100,7 @@ export function Training() {
       <div class="page-header">
         <div class="eyebrow">Adaptation</div>
         <h1>
-          The <em>work</em>
+          Training
         </h1>
         <div class="dateline">
           <span>Readiness, endurance, performance</span>

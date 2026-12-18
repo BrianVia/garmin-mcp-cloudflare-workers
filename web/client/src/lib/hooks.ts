@@ -10,11 +10,13 @@ export function useApi<T>(path: string, params?: Record<string, string>) {
 
   useEffect(() => {
     setLoading(true);
+    let current = true;
     setError(null);
     api<T>(path, params)
-      .then(setData)
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+      .then(d => { if (current) setData(d); })
+      .catch((e) => { if (current) setError(e.message); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
   }, [key]);
 
   return { data, loading, error };

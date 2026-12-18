@@ -44,9 +44,9 @@ export function Activities() {
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">Field Notes</div>
+        <div class="eyebrow">Training log</div>
         <h1>
-          The <em>ledger</em>
+          Activities
         </h1>
         <div class="dateline" style="margin-top:1rem">
           <select
@@ -99,7 +99,7 @@ export function Activities() {
                     style="cursor:pointer"
                   >
                     <td>{formatDate(a.date?.slice(0, 10) ?? "")}</td>
-                    <td>{a.name}</td>
+                    <td><button class="expand" aria-expanded={expandedId === a.id}>{a.name || a.type}</button></td>
                     <td><span class="badge badge-blue">{a.type}</span></td>
                     <td>{a.duration_min ? formatDuration(a.duration_min * 60) : "--"}</td>
                     <td>{a.distance_km ? formatDistanceKm(a.distance_km) : "--"}</td>
