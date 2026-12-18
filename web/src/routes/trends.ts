@@ -137,7 +137,7 @@ trendRoutes.get("/:metric", async (c) => {
   const metric = c.req.param("metric");
   const period = c.req.query("period") || "week";
 
-  const cfg = METRICS[metric];
+  const cfg = Object.hasOwn(METRICS, metric) ? METRICS[metric] : undefined;
   if (!cfg) {
     return c.json({ error: `Unknown metric '${metric}'. Options: ${Object.keys(METRICS).join(", ")}` }, 400);
   }
@@ -147,14 +147,16 @@ trendRoutes.get("/:metric", async (c) => {
 
   const dateSel = cfg.dateExpr ?? cfg.dateCol;
 
+  const start = c.req.query("start") || "0000-01-01";
+  const end = c.req.query("end") || "9999-12-31";
   if (period === "daily") {
     const rows = await c.env.DB.prepare(
       `SELECT ${dateSel} AS period, ${cfg.expr} AS value, 1 AS data_points
       FROM ${cfg.table}
-      WHERE ${cfg.notNull}
+      WHERE ${cfg.notNull} AND ${dateSel} BETWEEN ?1 AND ?2
       GROUP BY ${dateSel}
       ORDER BY ${dateSel}`
-    ).all();
+    ).bind(start, end).all();
     return c.json({ metric, period, data: rows.results });
   }
 
@@ -166,10 +168,10 @@ trendRoutes.get("/:metric", async (c) => {
   const rows = await c.env.DB.prepare(
     `SELECT ${groupExpr} AS period, ${cfg.expr} AS value, COUNT(*) AS data_points
     FROM ${cfg.table}
-    WHERE ${cfg.notNull}
+    WHERE ${cfg.notNull} AND ${dateSel} BETWEEN ?1 AND ?2
     GROUP BY ${groupExpr}
     ORDER BY period`
-  ).all();
+  ).bind(start, end).all();
 
   return c.json({ metric, period, data: rows.results });
 });

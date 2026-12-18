@@ -396,7 +396,9 @@ paths:
     get:
       operationId: getApiHealthDashboard
       tags: [health]
-      summary: Last 14 days of daily, sleep, readiness, HRV, body battery, plus latest fitness age
+      summary: Last 14 days of daily readings, activity load, sleep, readiness, HRV, body battery and latest fitness age
+      parameters:
+        - $ref: "#/components/parameters/end"
       responses:
         "200":
           description: OK
@@ -724,8 +726,16 @@ paths:
     get:
       operationId: getApiTrendsMetric
       tags: [trends]
-      summary: Metric aggregated by day, week, or month over all history
+      summary: Metric aggregated by day, week, or month within an optional date range
       parameters:
+        - name: start
+          in: query
+          schema: { $ref: "#/components/schemas/Date" }
+          description: Earliest included day. Defaults to the first record.
+        - name: end
+          in: query
+          schema: { $ref: "#/components/schemas/Date" }
+          description: Last included day. Defaults to the last record.
         - name: metric
           in: path
           required: true
