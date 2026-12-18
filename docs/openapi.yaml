@@ -362,6 +362,27 @@ paths:
                   hill_score: { $ref: "#/components/schemas/Row" }
                   race_predictions: { $ref: "#/components/schemas/Row" }
 
+  /api/health/river:
+    get:
+      operationId: getRiverDays
+      tags: [health]
+      summary: Five years of daily timeline metrics
+      responses:
+        "200": { $ref: "#/components/responses/RowList" }
+
+  /api/health/river/{end}:
+    get:
+      operationId: getRiverSamples
+      tags: [health]
+      summary: Watch samples for a week with one extra day on each side for overnight events
+      parameters:
+        - { name: end, in: path, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: Arrays of epoch milliseconds and value. Sleep adds end milliseconds after the stage.
+        "400":
+          description: Invalid end date
+
   /api/health/daily:
     get:
       operationId: getApiHealthDaily

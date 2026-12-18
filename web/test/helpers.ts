@@ -16,6 +16,7 @@ export function d1(sqlite: Database) {
   const control = { failBatch: 0 };
   const statement = (sql: string, params: any[] = []): any => ({
     bind: (...next: any[]) => statement(sql, next),
+    raw: async () => sqlite.query(sql).values(...params),
     all: async () => ({ results: sqlite.query(sql).all(...params) }),
     first: async () => sqlite.query(sql).get(...params) ?? null,
     run: async () => ({ meta: { changes: sqlite.query(sql).run(...params).changes } }),

@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { z } from "zod";
 import type { Env } from "../server";
 
 export const healthRoutes = new Hono<Env>();
@@ -471,4 +472,47 @@ healthRoutes.get("/training", async (c) => {
     hill: hill.results,
     race_predictions: races.results,
   });
+});
+
+// Keep the multi-year overview independent of the much denser watch samples.
+healthRoutes.get("/river", async (c) => {
+  const daily = await c.env.DB.prepare(`
+    SELECT d.calendar_date AS date, d.resting_heart_rate AS heart, d.average_stress_level AS stress,
+      COALESCE(d.body_battery_most_recent, b.most_recent) AS battery, d.body_battery_at_wake AS wake,
+      d.body_battery_highest AS peak, d.body_battery_charged AS charged, d.body_battery_drained AS drained,
+      d.total_steps AS steps, daily_step_goal AS goal, d.total_kilocalories AS calories,
+      d.active_kilocalories AS active, d.floors_ascended AS floors, d.average_spo2 AS oxygen,
+      moderate_intensity_minutes + vigorous_intensity_minutes AS intensity, intensity_minutes_goal AS target,
+      s.sleep_time_seconds AS sleep, s.deep_sleep_seconds AS deep, s.light_sleep_seconds AS light,
+      s.rem_sleep_seconds AS rem, s.awake_sleep_seconds AS awake,
+      COALESCE(h.last_night, h.last_night_avg) AS hrv, h.status, h.baseline_low, h.baseline_upper,
+      r.score AS readiness, r.level, r.feedback_short AS feedback, r.recovery_time AS recovery,
+      f.fitness_age AS fitness, f.chronological_age AS age
+    FROM daily_summary d
+    LEFT JOIN body_battery b USING(calendar_date)
+    LEFT JOIN sleep s USING(calendar_date)
+    LEFT JOIN hrv h USING(calendar_date)
+    LEFT JOIN training_readiness r USING(calendar_date)
+    LEFT JOIN fitness_age f USING(calendar_date)
+    WHERE d.calendar_date BETWEEN date(?1, '-5 years') AND ?1
+    ORDER BY d.calendar_date`).bind(localDate()).all();
+  return c.json(daily.results);
+});
+
+healthRoutes.get("/river/:end", async (c) => {
+  const end = z.iso.date().safeParse(c.req.param("end"));
+  if (!end.success) return c.json({ error: "Expected YYYY-MM-DD" }, 400);
+  // Include the following wake date for nights that cross the right edge.
+  const range = "WHERE calendar_date BETWEEN date(?1, '-8 days') AND date(?1, '+1 day')";
+  const samples = (table: string) => c.env.DB.prepare(
+    `SELECT timestamp_gmt, value FROM ${table} ${range} AND value >= 0 ORDER BY timestamp_gmt`
+  ).bind(end.data).raw();
+  const [heart, battery, stress, hrv, sleep] = await Promise.all([
+    samples("intraday_heart_rate"), samples("intraday_body_battery"), samples("intraday_stress"),
+    samples("sleep_hrv"), c.env.DB.prepare(
+      `SELECT unixepoch(start_gmt)*1000, activity_level, unixepoch(end_gmt)*1000
+       FROM sleep_levels ${range} ORDER BY start_gmt`
+    ).bind(end.data).raw(),
+  ]);
+  return c.json({ heart, battery, stress, hrv, sleep });
 });
