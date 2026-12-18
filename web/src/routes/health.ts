@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { z } from "zod";
 import type { Env } from "../server";
 
 export const healthRoutes = new Hono<Env>();
@@ -8,12 +9,14 @@ export function localDate(d: Date = new Date()): string {
   return d.toLocaleDateString("en-CA", { timeZone: TZ }); // YYYY-MM-DD
 }
 
+function daysBefore(end: string, count: number) {
+  return new Date(Date.parse(end) - count * 86400000).toJSON()?.slice(0, 10) ?? localDate();
+}
+
 function defaultRange(c: { req: { query: (k: string) => string | undefined } }) {
   const end = c.req.query("end") || localDate();
   const days = parseInt(c.req.query("days") || "7", 10);
-  const start =
-    c.req.query("start") ||
-    localDate(new Date(Date.now() - (days - 1) * 86400000));
+  const start = c.req.query("start") || daysBefore(end, days - 1);
   return { start, end };
 }
 
@@ -113,19 +116,20 @@ healthRoutes.get("/daily", async (c) => {
 // GET /api/health/dashboard
 healthRoutes.get("/dashboard", async (c) => {
   const db = c.env.DB;
-  const today = localDate();
-  const days14ago = localDate(new Date(Date.now() - 13 * 86400000));
+  const end = c.req.query("end") || localDate();
+  if (!z.iso.date().safeParse(end).success) return c.json({ error: "Invalid date" }, 400);
+  const start = daysBefore(end, 13);
 
-  const [daily14, sleep14, training14, hrv14, fitnessAge, battery14] = await Promise.all([
+  const [daily14, sleep14, training14, hrv14, fitnessAge, battery14, load] = await Promise.all([
     db.prepare(
       `SELECT calendar_date, total_steps, daily_step_goal, resting_heart_rate,
         average_stress_level, body_battery_highest, body_battery_lowest,
-        body_battery_charged, body_battery_drained, body_battery_at_wake,
+        body_battery_charged, body_battery_drained, body_battery_at_wake, body_battery_most_recent,
         average_spo2, floors_ascended, total_kilocalories, active_kilocalories,
         moderate_intensity_minutes, vigorous_intensity_minutes, intensity_minutes_goal,
         low_stress_seconds, medium_stress_seconds, high_stress_seconds
       FROM daily_summary WHERE calendar_date BETWEEN ?1 AND ?2 ORDER BY calendar_date`
-    ).bind(days14ago, today).all(),
+    ).bind(start, end).all(),
     db.prepare(
       `SELECT calendar_date,
         ROUND(sleep_time_seconds / 3600.0, 2) AS sleep_hours,
@@ -135,26 +139,32 @@ healthRoutes.get("/dashboard", async (c) => {
         ROUND(awake_sleep_seconds / 60.0, 0) AS awake_min,
         average_hr_sleep, avg_sleep_stress
       FROM sleep WHERE calendar_date BETWEEN ?1 AND ?2 ORDER BY calendar_date`
-    ).bind(days14ago, today).all(),
+    ).bind(start, end).all(),
     db.prepare(
       `SELECT calendar_date, score, level, feedback_short, recovery_time
       FROM training_readiness WHERE calendar_date BETWEEN ?1 AND ?2 ORDER BY calendar_date`
-    ).bind(days14ago, today).all(),
+    ).bind(start, end).all(),
     db.prepare(
       `SELECT calendar_date, weekly_avg, last_night, status, baseline_low, baseline_upper
       FROM hrv WHERE calendar_date BETWEEN ?1 AND ?2 ORDER BY calendar_date`
-    ).bind(days14ago, today).all(),
+    ).bind(start, end).all(),
     db.prepare(
       `SELECT calendar_date, chronological_age, fitness_age
-      FROM fitness_age ORDER BY calendar_date DESC LIMIT 1`
-    ).first(),
+      FROM fitness_age WHERE calendar_date <= ?1 ORDER BY calendar_date DESC LIMIT 1`
+    ).bind(end).first(),
     db.prepare(
       `SELECT calendar_date, charged, drained, highest, lowest, most_recent, at_wake
       FROM body_battery WHERE calendar_date BETWEEN ?1 AND ?2 ORDER BY calendar_date`
-    ).bind(days14ago, today).all(),
+    ).bind(start, end).all(),
+    db.prepare(
+      `SELECT DATE(start_time_local) AS calendar_date, ROUND(SUM(training_load)) AS load
+      FROM activity WHERE DATE(start_time_local) BETWEEN ?1 AND ?2 AND training_load IS NOT NULL
+      GROUP BY DATE(start_time_local) ORDER BY calendar_date`
+    ).bind(daysBefore(end, 6), end).all(),
   ]);
 
   return c.json({
+    load: load.results,
     daily: daily14.results,
     sleep: sleep14.results,
     training: training14.results,

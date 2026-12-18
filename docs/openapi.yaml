@@ -396,7 +396,9 @@ paths:
     get:
       operationId: getApiHealthDashboard
       tags: [health]
-      summary: Last 14 days of daily, sleep, readiness, HRV, body battery, plus latest fitness age
+      summary: Last 14 days of daily, sleep, readiness, HRV, body battery, plus latest fitness age and 7 days of activity load
+      parameters:
+        - { $ref: "#/components/parameters/end" }
       responses:
         "200":
           description: OK
@@ -405,6 +407,7 @@ paths:
               schema:
                 type: object
                 properties:
+                  load: { type: array, items: { $ref: "#/components/schemas/Row" } }
                   daily: { type: array, items: { $ref: "#/components/schemas/Row" } }
                   sleep: { type: array, items: { $ref: "#/components/schemas/Row" } }
                   training: { type: array, items: { $ref: "#/components/schemas/Row" } }
