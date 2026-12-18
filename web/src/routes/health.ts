@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { z } from "zod";
 import type { Env } from "../server";
 
 export const healthRoutes = new Hono<Env>();
@@ -108,6 +109,44 @@ healthRoutes.get("/daily", async (c) => {
     .bind(start, end)
     .all();
   return c.json(rows.results);
+});
+
+// A month to explore plus two comparison windows. Keep missing dates aligned across devices.
+healthRoutes.get("/coach", async (c) => {
+  const end = z.iso.date().safeParse(c.req.query("end") ?? localDate());
+  if (!end.success) return c.json({ error: "Expected YYYY-MM-DD" }, 400);
+  const { results } = await c.env.DB.prepare(`
+    WITH RECURSIVE dates(day) AS (
+      SELECT date(?1, '-89 days') UNION ALL SELECT date(day, '+1 day') FROM dates WHERE day < ?1
+    ), loads AS (
+      SELECT date(start_time_local) AS day, SUM(training_load) AS total
+      FROM activity WHERE date(start_time_local) BETWEEN date(?1, '-89 days') AND ?1 GROUP BY 1
+    )
+    SELECT dates.day, t.score readiness,
+      CASE WHEN json_valid(s.raw_json) THEN COALESCE(
+        json_extract(s.raw_json, '$.dailySleepDTO.sleepScores.overall.value'),
+        json_extract(s.raw_json, '$.sleepScores.overall.value')
+      ) END AS sleepScore, s.sleep_score_feedback AS feedback,
+      s.sleep_time_seconds / 60.0 sleep,
+      s.deep_sleep_seconds / 60.0 deep, s.rem_sleep_seconds / 60.0 rem,
+      COALESCE(h.last_night, h.last_night_avg) hrv, h.baseline_low,
+      d.resting_heart_rate resting, d.average_stress_level stress,
+      COALESCE(b.most_recent, d.body_battery_most_recent) battery,
+      d.total_steps steps, d.total_kilocalories calories,
+      d.average_spo2 spo2, d.floors_ascended floors,
+      d.moderate_intensity_minutes + d.vigorous_intensity_minutes intensity,
+      CASE WHEN loads.day IS NULL AND d.calendar_date IS NOT NULL THEN 0 ELSE loads.total END AS load
+    FROM dates LEFT JOIN daily_summary d ON d.calendar_date = dates.day
+    LEFT JOIN sleep s ON s.calendar_date = dates.day
+    LEFT JOIN training_readiness t ON t.calendar_date = dates.day
+    LEFT JOIN hrv h ON h.calendar_date = dates.day
+    LEFT JOIN body_battery b ON b.calendar_date = dates.day
+    LEFT JOIN loads ON loads.day = dates.day ORDER BY dates.day
+  `).bind(end.data).all();
+  for (const row of results) {
+    if (typeof row.sleepScore !== "number" || row.sleepScore < 0 || row.sleepScore > 100) row.sleepScore = null;
+  }
+  return c.json({ days: results });
 });
 
 // GET /api/health/dashboard

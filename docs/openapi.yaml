@@ -5,7 +5,7 @@ info:
   description: |
     One Cloudflare Worker (`web/src`) serves everything, reading from D1.
 
-    Every `/api/*` route is unauthenticated except `/api/sync`. `/mcp`, `/sync`, and
+    Every `/api/*` route is unauthenticated except `/api/sync` and `/api/oura`. `/mcp`, `/sync`, and
     `/brief` require `Authorization: Bearer <MCP_BEARER>`. `/mcp` is the Model Context
     Protocol endpoint (JSON-RPC over streamable HTTP); the other routes are plain JSON.
 
@@ -373,6 +373,24 @@ paths:
         - $ref: "#/components/parameters/days"
       responses:
         "200": { $ref: "#/components/responses/RowList" }
+
+  /api/oura:
+    get:
+      operationId: getOuraNight
+      tags: [sleep]
+      summary: Private Oura scores, temperature deviation (°C), longest overnight session (seconds), HRV and lowest HR
+      security: [{ bearer: [] }]
+      parameters:
+        - name: date
+          in: query
+          required: true
+          schema: { $ref: "#/components/schemas/Date" }
+      responses:
+        "200":
+          description: Selected wake date, or null if no records
+        "400": { description: Invalid date }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { description: Oura unavailable }
 
   /api/health/dashboard:
     get:
