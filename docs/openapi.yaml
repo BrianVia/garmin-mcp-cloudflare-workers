@@ -396,7 +396,12 @@ paths:
     get:
       operationId: getApiHealthDashboard
       tags: [health]
-      summary: Last 14 days of daily, sleep, readiness, HRV, body battery, plus latest fitness age
+      summary: Two weeks of daily readings, rolling seven-day activity load and latest fitness age
+      parameters:
+        - name: date
+          in: query
+          description: Inclusive last day of the window, defaulting to today in New York
+          schema: { type: string, format: date }
       responses:
         "200":
           description: OK

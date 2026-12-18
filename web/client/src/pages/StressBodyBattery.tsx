@@ -216,10 +216,7 @@ export function StressBodyBattery() {
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">Reservoirs</div>
-        <h1>
-          Stress &amp; <em>battery</em>
-        </h1>
+        <h1>Stress &amp; battery</h1>
         <div class="dateline">
           <span>Last 30 days</span>
           <span class="sep">/</span>

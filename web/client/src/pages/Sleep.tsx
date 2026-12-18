@@ -176,17 +176,17 @@ export function Sleep() {
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">Nocturnal Record</div>
-        <h1>
-          Hours <em>asleep</em>
-        </h1>
+        <h1>Sleep</h1>
         <div class="dateline">
           <span>Last 30 days</span>
           <span class="sep">/</span>
-          <span class="accent">Click a row for night detail</span>
+          <span class="accent">Select a night for details</span>
         </div>
       </div>
 
+      {expandedDate && !data.some(row => row.calendar_date === expandedDate) && (
+        <div class="panel"><h3>{expandedDate}</h3><NightDetail date={expandedDate} /></div>
+      )}
       <div class="cards">
         <MetricCard
           label="Last Night"
@@ -250,7 +250,9 @@ export function Sleep() {
                   }
                   style="cursor:pointer"
                 >
-                  <td>{formatDate(d.calendar_date)}</td>
+                  <td><button class="expand" aria-expanded={expandedDate === d.calendar_date}>
+                    {formatDate(d.calendar_date)}
+                  </button></td>
                   <td>{round(d.sleep_hours)}h</td>
                   <td>{formatMinutes(d.deep_min)}</td>
                   <td>{formatMinutes(d.light_min)}</td>

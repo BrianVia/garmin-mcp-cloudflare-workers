@@ -9,7 +9,7 @@ interface Props<T> {
 const BTN_STYLE =
   "background:var(--bg);color:var(--text);border:1px solid var(--border-strong);" +
   "border-radius:6px;padding:0.3rem 0.65rem;font-size:0.75rem;cursor:pointer;" +
-  "font-family:var(--font);transition:background 0.15s";
+  "font-family:var(--font);transition:background 0.15s var(--spring)";
 
 export function CopyButtons<T>({ data, buildMarkdown, align = "flex-end" }: Props<T>) {
   const [copied, setCopied] = useState<string | null>(null);

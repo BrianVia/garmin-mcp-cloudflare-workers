@@ -2,20 +2,16 @@ import { useState, useEffect } from "preact/hooks";
 import { api } from "./api";
 
 export function useApi<T>(path: string, params?: Record<string, string>) {
-  const [data, setData] = useState<T | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
   const key = path + JSON.stringify(params ?? {});
+  const [result, setResult] = useState<{ key: string; data: T | null; error: string | null }>();
 
   useEffect(() => {
-    setLoading(true);
-    setError(null);
+    let current = true;
     api<T>(path, params)
-      .then(setData)
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+      .then(data => { if (current) setResult({ key, data, error: null }); })
+      .catch(e => { if (current) setResult({ key, data: null, error: e.message }); });
+    return () => { current = false; };
   }, [key]);
 
-  return { data, loading, error };
+  return result?.key === key ? { ...result, loading: false } : { data: null, loading: true, error: null };
 }
