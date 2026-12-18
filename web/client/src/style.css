@@ -780,3 +780,21 @@ dd { font-size:17px; color:white; }
   *, *::before, *::after { animation:none!important; transition:none!important; }
   .flower.shed, .art-tools .motion { display:none; }
 }
+
+.oura { max-width:660px; }
+.oura h1 { color:white; font-size:clamp(36px,5vw,66px); font-weight:400; letter-spacing:-.05em; margin:28px 0; }
+.oura em { font-family:Georgia,serif; color:var(--soft); }
+.oura form { background:radial-gradient(ellipse at top right, #353053, transparent 65%),var(--bg-2); border-radius:24px; padding:clamp(22px,4vw,44px); }
+.oura h2 { color:white; font-weight:400; font-size:24px; }
+.oura p { margin:14px 0; }
+.oura form p:last-child { margin-bottom:0; color:var(--fg-3); font-size:13px; }
+.oura label { color:white; }
+.oura form label { display:block; margin-top:28px; }
+.oura input[type=password] { display:block; background:var(--bg-0); color:white; border:1px solid var(--line); border-radius:12px; padding:14px; width:100%; margin:8px 0 16px; font-size:16px; }
+.oura form button { background:var(--soft); color:var(--bg); font-weight:600; }
+.oura [role=status] { margin:18px 0; color:var(--amber); }
+.oura > a { display:inline-block; margin-top:15px; }
+.oura dd { color:var(--soft); font-size:24px; }
+.oura table { min-width:0; }
+.oura td, .oura th { padding:16px 6px; font-size:14px; }
+.oura td:last-child { color:var(--soft); }
