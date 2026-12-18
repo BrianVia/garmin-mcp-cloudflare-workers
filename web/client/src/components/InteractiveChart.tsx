@@ -35,7 +35,7 @@ export function InteractiveChart({ series, height = 100, showFill = true, childr
   const toY = (v: number) => height - pad - ((v - min) / range) * (height - pad * 2);
   const toX = (x: number) => pad + x * (w - pad * 2);
 
-  function handleMouseMove(e: MouseEvent) {
+  function handlePointer(e: PointerEvent) {
     const svg = svgRef.current;
     if (!svg || !series[0]?.points.length) return;
     const rect = svg.getBoundingClientRect();
@@ -65,7 +65,30 @@ export function InteractiveChart({ series, height = 100, showFill = true, childr
         viewBox={`0 0 ${w} ${height}`}
         style={`width:100%;height:${height}px;cursor:crosshair`}
         preserveAspectRatio="none"
-        onMouseMove={handleMouseMove}
+        tabIndex={0}
+        role="slider"
+        aria-label={series[0]?.label}
+        aria-valuemin={1}
+        aria-valuemax={series[0]?.points.length}
+        aria-valuenow={(hoverIdx ?? 0) + 1}
+        aria-valuetext={hoverIdx == null ? undefined : series.map(s => {
+          const point = s.points[hoverIdx];
+          return point ? `${point.label} ${s.label} ${point.value} ${s.unit}` : "";
+        }).join(", ")}
+        onFocus={() => setHoverIdx(index => index ?? 0)}
+        onBlur={() => setHoverIdx(null)}
+        onKeyDown={e => {
+          const last = (series[0]?.points.length ?? 1) - 1;
+          const index = hoverIdx ?? 0;
+          if (e.key === "ArrowLeft") setHoverIdx(Math.max(0, index - 1));
+          else if (e.key === "ArrowRight") setHoverIdx(Math.min(last, index + 1));
+          else if (e.key === "End") setHoverIdx(last);
+          else if (e.key === "Home") setHoverIdx(0);
+          else return;
+          e.preventDefault();
+        }}
+        onPointerDown={handlePointer}
+        onPointerMove={handlePointer}
         onMouseLeave={() => setHoverIdx(null)}
       >
         {children}

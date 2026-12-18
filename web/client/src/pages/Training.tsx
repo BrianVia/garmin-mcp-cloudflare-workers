@@ -98,10 +98,7 @@ export function Training() {
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">Adaptation</div>
-        <h1>
-          The <em>work</em>
-        </h1>
+        <h1>Training</h1>
         <div class="dateline">
           <span>Readiness, endurance, performance</span>
           {latestR?.feedback_short && (

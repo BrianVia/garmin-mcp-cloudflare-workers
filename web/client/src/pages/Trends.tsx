@@ -136,13 +136,10 @@ export function Trends() {
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">The Long View</div>
-        <h1>
-          Over <em>time</em>
-        </h1>
+        <h1>Trends</h1>
         <div class="dateline" style="margin-top:1rem">
           <select
-            value={metric}
+            aria-label="Metric" value={metric}
             onChange={(e) => setMetric((e.target as HTMLSelectElement).value)}
           >
             {Object.entries(METRIC_GROUPS).map(([group, metrics]) => (
@@ -154,7 +151,7 @@ export function Trends() {
             ))}
           </select>
           <select
-            value={period}
+            aria-label="Period" value={period}
             onChange={(e) => setPeriod((e.target as HTMLSelectElement).value)}
           >
             <option value="daily">Daily</option>
@@ -162,7 +159,7 @@ export function Trends() {
             <option value="month">Monthly</option>
           </select>
           <select
-            value={compare}
+            aria-label="Compare with" value={compare}
             onChange={(e) => setCompare((e.target as HTMLSelectElement).value)}
           >
             <option value="">Compare with…</option>

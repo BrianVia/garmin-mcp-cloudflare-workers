@@ -166,10 +166,7 @@ export function HeartRate() {
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">The Engine</div>
-        <h1>
-          Heart <em>rate</em>
-        </h1>
+        <h1>Heart rate</h1>
         <div class="dateline">
           <span>Last 30 days</span>
           <span class="sep">/</span>
