@@ -39,10 +39,11 @@ export function paint(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingCo
   ctx.globalCompositeOperation = "lighter";
   const hue = 55 * sin(phase + 1) - 55 * (1 - calm);
   const angle = phase * .31;
+  const spectrum = 1 - .6 * cos(seed * 1.45) ** 2;
   const light = (.53 + energy * .7) * (small ? 4 : 1);
   const colors = [182, 198, 225, 250, 282, 328, 358, 27];
   function color(a: number, lum = 64) {
-    const x = clamp(.5 + .45 * sin(a + .84) + .12 * sin(a * 3 + phase)) * 6.99;
+    const x = clamp(.5 + spectrum * (.45 * sin(a + .84) + .12 * sin(a * 3 + phase))) * 6.99;
     const i = Math.floor(x);
     const h = colors[i]! + ((colors[i + 1]! - colors[i]! + 360) % 360) * (x - i);
     return `hsl(${h + hue}, 95%, ${lum}%)`;

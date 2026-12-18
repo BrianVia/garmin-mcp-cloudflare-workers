@@ -659,20 +659,21 @@ button:hover .kicker svg { transform:translate(2px,-2px); }
 .activity-name { margin: 12px 0 2px; font-size: 20px; color: var(--fg-1); gap:9px; letter-spacing: -.025em; }
 .activity-name svg { color:#f6acc1; flex-shrink:0; }
 .specimen { height:100%; position:relative; display:grid; place-items:center; }
-.organism { position:absolute; width:min(51vw, 890px); height:91%; max-height:60vw; top:46%; left:47%; translate:-50% -50%; border-radius:50%; cursor:crosshair; }
+.organism { position:absolute; width:min(51vw, 890px); height:91%; max-height:60vw; top:46%; left:47%; translate:-50% -50%; border-radius:50%; cursor:crosshair; touch-action:pan-y; }
 .flower, .flower canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-.flower { animation:unfold .68s var(--ease-out), beat var(--beat) ease-in-out infinite; }
-.flower.shed canvas { animation-play-state:paused; }
-.flower.shed { animation: shed .68s var(--ease-out) forwards; }
+.flower { animation:unfold .5s var(--ease-out), beat var(--beat) ease-in-out infinite; }
+.flower.fold { animation: fold .36s var(--ease-out) forwards; transition: opacity .16s; }
+.flower.fold canvas { animation-play-state:paused; }
+.flower.shed { opacity:0; }
 .flower canvas { mix-blend-mode:screen; animation:flow var(--drift) ease-in-out alternate infinite; }
 .flower canvas:nth-child(2) { animation-direction:alternate-reverse; animation-duration:calc(.67 * var(--drift)); }
 .flower canvas:nth-child(3) { animation-duration:calc(.43 * var(--drift)); }
-.paused .flower:not(.shed), .paused canvas { animation-play-state:running, paused; }
+.paused .flower:not(.fold) { animation-play-state:running, paused; }
 .paused .flower canvas { animation-play-state:paused; }
 @keyframes beat { 0%, 58%, 100% { scale:1 } 14% { scale:1.022 } 27% { scale:1.006 } 36% { scale:1.013 } }
 @keyframes flow { from { transform:rotate(-9deg) scale(.97,1.025) skewX(-3deg) } to { transform:rotate(12deg) scale(1.05,.97) skewX(4deg) } }
 @keyframes unfold { from { opacity:0; transform:rotate(-32deg) scale(.67) } }
-@keyframes shed { to { opacity:0; transform:rotate(26deg) scale(1.12) } }
+@keyframes fold { to { transform:rotate(18deg) scale(.76) } }
 .art-tools { position:absolute; bottom:3%; gap:6px; font-size:13px; color:var(--fg-3); }
 .art-tools button { padding:9px; gap:7px; }
 .art-tools button:hover { background:#ffffff0b; }

@@ -8,7 +8,7 @@ export function Mini({ day }: { day: Day }) {
   return <canvas ref={ref} width={132} height={132} />;
 }
 
-export function download(day: Day) {
+function download(day: Day) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1800;
   const ctx = canvas.getContext("2d")!;
@@ -30,14 +30,15 @@ export function download(day: Day) {
   link.click();
 }
 
-export function Bloom({ day, onInspect, explain }: {
-  day: Day; onInspect: (part: number) => void; explain: () => void;
+export function Bloom({ day, onInspect, explain, onSwipe }: {
+  day: Day; onInspect: (part: number) => void; explain: () => void; onSwipe: (delta: number) => void;
 }) {
   const [paused, setPaused] = useState(false);
   const [hidden, setHidden] = useState(document.hidden);
   const [hover, setHover] = useState<number>();
   const stage = useRef<HTMLDivElement>(null);
   const profile = traits(day);
+  const swipe = useRef({ x: 0, moved: false });
 
   useEffect(() => {
     const update = () => setHidden(document.hidden);
@@ -49,7 +50,9 @@ export function Bloom({ day, onInspect, explain }: {
     const container = stage.current!;
     const flower = document.createElement("div");
     flower.className = "flower";
-    const size = window.innerWidth < 600 ? 720 : 1152;
+    const size = window.innerWidth < 600 ? 720 : 1024;
+    const previous = container.lastElementChild;
+    previous?.classList.add("fold");
     const layers = Array.from({ length: 3 }, () => {
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = size;
@@ -58,10 +61,9 @@ export function Bloom({ day, onInspect, explain }: {
     });
     const show = () => {
       container.querySelector(".shed")?.remove();
-      const previous = container.lastElementChild;
       previous?.classList.add("shed");
       container.appendChild(flower);
-      if (previous) setTimeout(() => previous.remove(), 680);
+      if (previous) setTimeout(() => previous.remove(), 180);
     };
     if (typeof HTMLCanvasElement.prototype.transferControlToOffscreen !== "function") {
       layers.forEach((canvas, i) => paint(canvas.getContext("2d")!, profile, false, i));
@@ -86,8 +88,17 @@ export function Bloom({ day, onInspect, explain }: {
     <div class="specimen">
       <div class={'organism' + (paused || hidden ? " paused" : "")}
         style={{ "--beat": day.resting ? 60 / day.resting + "s" : "0s", "--drift": 11 - profile.fluid * 5 + profile.calm * 2 + "s" }}
-        ref={stage} aria-hidden="true" onPointerMove={e => setHover(part(e))}
-        onPointerLeave={() => setHover(undefined)} onClick={e => onInspect(part(e))} />
+        ref={stage} aria-hidden="true"
+        onPointerDown={e => { swipe.current = { x: e.clientX, moved: false }; }}
+        onPointerMove={e => {
+          if (e.pointerType !== "touch") return setHover(part(e));
+          const delta = swipe.current.x - e.clientX;
+          if (Math.abs(delta) < 44) return;
+          swipe.current = { x: e.clientX, moved: true };
+          onSwipe(Math.sign(delta));
+        }}
+        onPointerLeave={() => setHover(undefined)}
+        onClick={e => { if (!swipe.current.moved) onInspect(part(e)); }} />
       <div class="art-tools">
         <button class="motion" onClick={() => setPaused(!paused)} aria-label={paused ? "Play portrait" : "Pause portrait"}>
           <Icon name={paused ? "play" : "pause"} />

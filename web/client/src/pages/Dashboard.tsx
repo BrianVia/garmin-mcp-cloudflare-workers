@@ -109,7 +109,7 @@ export function Dashboard() {
   const start = shift(end, -13);
   const change = (next: string) => setQuery(next === today() ? "" : next);
   useEffect(() => {
-    if (date < start || date > end) setEnd(date);
+    if (date < start || date > end) setEnd(date >= shift(today(), -13) ? today() : date);
   }, [date]);
   useEffect(() => {
     function arrow(e: KeyboardEvent) {
@@ -126,7 +126,7 @@ export function Dashboard() {
   const day = days.at(-1);
   const activity = activities?.find(a => a.date.slice(0, 10) <= date);
   const control = <DateControl date={date} change={change} />;
-  if (error || !day || day.date !== date) return <main class="empty">
+  if (error || !data || !day || day.date !== date) return <main class="empty">
     {control}<h1>{loading ? "Gathering signals…" : error ? "Garmin unavailable" : "No readings for this day"}</h1>
     {day && <button onClick={() => change(day.date)}>View {formatDate(day.date)}</button>}
     {error && <button onClick={() => location.reload()}>Retry</button>}
@@ -151,13 +151,16 @@ export function Dashboard() {
           <span class="score" aria-live="polite">{value("readiness", day.readiness)}<small>/ 100</small></span>
           <span class="verdict">{title}</span>
         </button>
-        {activity && <button class="latest" onClick={() => setDetail("activity")}>
+        {activity ? <button class="latest" onClick={() => setDetail("activity")}>
           <span class="kicker">Last activity <Icon name="arrow" size={14} /></span>
           <span class="activity-name"><Icon name="run" size={21} />{activity.name || words(activity.type)}</span>
           <span>{activity.date.slice(0, 10) === today() ? "Today" : formatDate(activity.date.slice(0, 10))} · {formatMinutes(Math.round(activity.duration_min))}{activity.distance_km > 0 && " · " + formatDistanceKm(activity.distance_km)}</span>
-        </button>}
+        </button> : <a href="/activities">Activity history ↗</a>}
       </div>
-      <Bloom day={day} onInspect={i => setDetail(readings[i]!)} explain={() => setDetail("guide")} />
+      <Bloom day={day} onSwipe={delta => {
+        const next = shift(date, delta);
+        if (next <= today()) change(next);
+      }} onInspect={i => setDetail(readings[i]!)} explain={() => setDetail("guide")} />
       <div class="readings">
         {readings.map(key => {
           const [label, unit, color] = metrics[key];
@@ -172,7 +175,7 @@ export function Dashboard() {
     </section>
     <section class="timeline">
       <div class="row-between"><h2 class="kicker">Daily portraits</h2><span>Drag to explore <kbd>←</kbd> <kbd>→</kbd></span></div>
-      <Gallery days={data!.filter(d => d.date >= start)} date={date} change={change} />
+      <Gallery days={data.filter(d => d.date >= start)} date={date} change={change} />
     </section>
     <section class="extras">
       <div class="row-between"><h2 class="kicker">More signals · {formatDate(date)}</h2><a href={"/oura?date=" + date}>Compare with Oura <Icon name="arrow" size={14} /></a></div>
