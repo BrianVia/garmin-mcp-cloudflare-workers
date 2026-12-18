@@ -1,3 +1,4 @@
+import { monthEnding } from "../lib/coach";
 import { useApi } from "../lib/hooks";
 import { useQueryState } from "../lib/useQueryState";
 import { round, formatDate, formatMinutes } from "../lib/format";
@@ -161,9 +162,10 @@ function NightDetail({ date }: { date: string }) {
 }
 
 export function Sleep() {
+  const [end] = useQueryState("end");
   const [expandedDate, setExpandedDate] = useQueryState("date", "");
-  const { data, loading } = useApi<SleepRow[]>("/health/sleep", { days: "30" });
-  const { data: consistency } = useApi<SleepTimeRow[]>("/health/sleep/consistency", { days: "30" });
+  const { data, loading } = useApi<SleepRow[]>("/health/sleep", monthEnding(end));
+  const { data: consistency } = useApi<SleepTimeRow[]>("/health/sleep/consistency", monthEnding(end));
 
   if (loading) return <div class="loading">Loading...</div>;
   if (!data?.length) return <div class="loading">No sleep data available</div>;
@@ -176,20 +178,18 @@ export function Sleep() {
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">Nocturnal Record</div>
-        <h1>
-          Hours <em>asleep</em>
-        </h1>
+        <div class="eyebrow">Rest & recovery</div>
+        <h1>Sleep</h1>
         <div class="dateline">
-          <span>Last 30 days</span>
+          <span>{end ? "30 days through " + formatDate(end) : "Last 30 days"}</span>
           <span class="sep">/</span>
-          <span class="accent">Click a row for night detail</span>
+          <span class="accent">Select a row for night detail</span>
         </div>
       </div>
 
-      <div class="cards">
+      <div class="cards sleep-cards">
         <MetricCard
-          label="Last Night"
+          label={end ? "Latest night" : "Last night"}
           value={round(latest.sleep_hours)}
           unit="hrs"
           color="var(--color-sleep)"
@@ -250,7 +250,7 @@ export function Sleep() {
                   }
                   style="cursor:pointer"
                 >
-                  <td>{formatDate(d.calendar_date)}</td>
+                  <td><button class="expand-row" aria-expanded={expandedDate === d.calendar_date}>{formatDate(d.calendar_date)}</button></td>
                   <td>{round(d.sleep_hours)}h</td>
                   <td>{formatMinutes(d.deep_min)}</td>
                   <td>{formatMinutes(d.light_min)}</td>

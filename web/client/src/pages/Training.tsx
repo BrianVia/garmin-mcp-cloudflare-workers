@@ -1,3 +1,5 @@
+import { monthEnding } from "../lib/coach";
+import { useQueryState } from "../lib/useQueryState";
 import { useApi } from "../lib/hooks";
 import { round, formatDate, formatDistanceMeters, formatDuration, metersToMiles } from "../lib/format";
 import { MetricCard } from "../components/MetricCard";
@@ -56,15 +58,15 @@ const PR_TYPE_LABELS: Record<number, { label: string; unit: string; format: (v: 
 
 function levelBadge(level?: string) {
   if (!level) return null;
-  const cls = level === "PRIME" || level === "PRODUCTIVE" ? "badge-green"
-    : level === "RECOVERY" || level === "MAINTAINING" ? "badge-yellow" : "badge-red";
+  const cls = level === "HIGH" || level === "PRIME" || level === "PRODUCTIVE" ? "badge-green"
+    : level === "MODERATE" || level === "RECOVERY" || level === "MAINTAINING" ? "badge-yellow" : "badge-red";
   return <span class={`badge ${cls}`}>{level}</span>;
 }
 
 function factorColor(pct: number): string {
-  if (pct >= 70) return "#22c55e";
-  if (pct >= 40) return "#f59e0b";
-  return "#ef4444";
+  if (pct >= 70) return "var(--mint)";
+  if (pct >= 40) return "var(--amber)";
+  return "var(--coral)";
 }
 
 function FactorBar({ label, pct }: { label: string; pct: number }) {
@@ -84,7 +86,8 @@ function FactorBar({ label, pct }: { label: string; pct: number }) {
 }
 
 export function Training() {
-  const { data, loading } = useApi<TrainingData>("/health/training", { days: "30" });
+  const [end] = useQueryState("end");
+  const { data, loading } = useApi<TrainingData>("/health/training", monthEnding(end));
   const { data: prs } = useApi<PersonalRecord[]>("/health/personal-records");
 
   if (loading) return <div class="loading">Loading...</div>;
@@ -98,12 +101,10 @@ export function Training() {
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">Adaptation</div>
-        <h1>
-          The <em>work</em>
-        </h1>
+        <div class="eyebrow">Performance</div>
+        <h1>Training</h1>
         <div class="dateline">
-          <span>Readiness, endurance, performance</span>
+          <span>Readiness, endurance, performance{end && " · Through " + formatDate(end)}</span>
           {latestR?.feedback_short && (
             <>
               <span class="sep">/</span>

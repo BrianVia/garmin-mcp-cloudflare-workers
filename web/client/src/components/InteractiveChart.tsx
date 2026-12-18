@@ -65,12 +65,32 @@ export function InteractiveChart({ series, height = 100, showFill = true, childr
         viewBox={`0 0 ${w} ${height}`}
         style={`width:100%;height:${height}px;cursor:crosshair`}
         preserveAspectRatio="none"
-        onMouseMove={handleMouseMove}
+        role="slider"
+        tabIndex={0}
+        aria-label={series[0]?.label}
+        aria-valuemin={1}
+        aria-valuemax={series[0]?.points.length}
+        aria-valuenow={(hoverIdx ?? 0) + 1}
+        aria-valuetext={series.map(s => {
+          const p = s.points[hoverIdx ?? 0];
+          return p ? `${p.label} ${s.label} ${p.value}${s.unit}` : "";
+        }).join(", ")}
+        onFocus={() => setHoverIdx(0)}
+        onBlur={() => setHoverIdx(null)}
+        onKeyDown={e => {
+          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+          e.preventDefault();
+          const next = (hoverIdx ?? 0) + (e.key === "ArrowRight" ? 1 : -1);
+          setHoverIdx(Math.max(0, Math.min(next, (series[0]?.points.length ?? 1) - 1)));
+        }}
+        onPointerMove={handleMouseMove}
+        onPointerDown={handleMouseMove}
         onMouseLeave={() => setHoverIdx(null)}
       >
         {children}
 
         {series.map((s, si) => {
+          if (!s.points.length) return null;
           const linePoints = s.points.map((p) => `${toX(p.x)},${toY(p.value)}`).join(" ");
           const fillPoints = [
             `${toX(s.points[0]!.x)},${height}`,

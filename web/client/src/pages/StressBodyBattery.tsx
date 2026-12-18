@@ -1,3 +1,4 @@
+import { monthEnding } from "../lib/coach";
 import { useApi } from "../lib/hooks";
 import { useQueryState } from "../lib/useQueryState";
 import { round, formatDate } from "../lib/format";
@@ -63,7 +64,7 @@ function IntradayChart({
   const avg = Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 
   const points = data.map((d, i) => ({
-    x: i / (data.length - 1),
+    x: i / Math.max(data.length - 1, 1),
     value: d.value,
     label: formatTime(d.timestamp_gmt),
   }));
@@ -204,9 +205,10 @@ function DayDrilldown({ date }: { date: string }) {
 }
 
 export function StressBodyBattery() {
+  const [end] = useQueryState("end");
   const [selectedDate, setSelectedDate] = useQueryState("date", "");
-  const { data: stressData, loading: l1 } = useApi<StressRow[]>("/health/stress", { days: "30" });
-  const { data: batteryData, loading: l2 } = useApi<BatteryRow[]>("/health/body-battery", { days: "30" });
+  const { data: stressData, loading: l1 } = useApi<StressRow[]>("/health/stress", monthEnding(end));
+  const { data: batteryData, loading: l2 } = useApi<BatteryRow[]>("/health/body-battery", monthEnding(end));
 
   if (l1 || l2) return <div class="loading">Loading...</div>;
 
@@ -216,12 +218,10 @@ export function StressBodyBattery() {
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">Reservoirs</div>
-        <h1>
-          Stress &amp; <em>battery</em>
-        </h1>
+        <div class="eyebrow">Recovery</div>
+        <h1>Stress & battery</h1>
         <div class="dateline">
-          <span>Last 30 days</span>
+          <span>{end ? "30 days through " + formatDate(end) : "Last 30 days"}</span>
           <span class="sep">/</span>
           <span class="accent">Select a date for 24h detail</span>
         </div>

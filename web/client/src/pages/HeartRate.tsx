@@ -1,3 +1,4 @@
+import { monthEnding } from "../lib/coach";
 import { useApi } from "../lib/hooks";
 import { useQueryState } from "../lib/useQueryState";
 import { round, formatDate } from "../lib/format";
@@ -81,7 +82,7 @@ function HrDayChart({ data, height = 120 }: { data: IntradayPoint[]; height?: nu
   const avg = Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 
   const points = data.map((d, i) => ({
-    x: i / (data.length - 1),
+    x: i / Math.max(data.length - 1, 1),
     value: d.value,
     label: `${formatTime(d.timestamp_gmt)} — Z${getZone(d.value) + 1}`,
   }));
@@ -151,8 +152,9 @@ function HrDayChart({ data, height = 120 }: { data: IntradayPoint[]; height?: nu
 }
 
 export function HeartRate() {
+  const [end] = useQueryState("end");
   const [selectedDate, setSelectedDate] = useQueryState("date", "");
-  const { data, loading } = useApi<HrRow[]>("/health/heart-rate", { days: "30" });
+  const { data, loading } = useApi<HrRow[]>("/health/heart-rate", monthEnding(end));
   const { data: detail } = useApi<HrDetail | null>(
     selectedDate ? `/health/heart-rate/${selectedDate}` : "/health/heart-rate",
     selectedDate ? undefined : { days: "0" }
@@ -166,12 +168,10 @@ export function HeartRate() {
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">The Engine</div>
-        <h1>
-          Heart <em>rate</em>
-        </h1>
+        <div class="eyebrow">Cardiovascular</div>
+        <h1>Heart rate</h1>
         <div class="dateline">
-          <span>Last 30 days</span>
+          <span>{end ? "30 days through " + formatDate(end) : "Last 30 days"}</span>
           <span class="sep">/</span>
           <span class="accent">Select a date for 24h detail</span>
         </div>

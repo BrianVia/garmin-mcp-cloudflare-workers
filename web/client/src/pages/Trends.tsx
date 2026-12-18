@@ -82,7 +82,7 @@ function TrendChart({ data, color, label, unit, height = 140 }: { data: Array<{ 
   const unitSuffix = unit ? ` ${unit}` : "";
 
   const points = data.map((d, i) => ({
-    x: i / (data.length - 1),
+    x: i / Math.max(data.length - 1, 1),
     value: d.value,
     label: d.period,
   }));
@@ -136,10 +136,8 @@ export function Trends() {
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">The Long View</div>
-        <h1>
-          Over <em>time</em>
-        </h1>
+        <div class="eyebrow">Compare signals</div>
+        <h1>Trends</h1>
         <div class="dateline" style="margin-top:1rem">
           <select
             value={metric}
