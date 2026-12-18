@@ -45,3 +45,8 @@ new_sqlite_classes = ["GarminCollector"]
 name = "OURA_TOKENS"
 class_name = "OuraTokens"
 script_name = "oura-mcp"
+
+[[durable_objects.bindings]]
+name = "TONAL_SESSION"
+class_name = "TonalSession"
+script_name = "tonal-mcp"
