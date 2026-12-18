@@ -40,3 +40,8 @@ tag = "v1"
 new_sqlite_classes = ["GarminCollector"]
 
 # Secrets: MCP_BEARER, SYNC_TOKEN, SLACKPIPES_WEBHOOK, GARMIN_PROXY_TOKEN, SESSION_KEY
+
+[[durable_objects.bindings]]
+name = "OURA_TOKENS"
+class_name = "OuraTokens"
+script_name = "oura-mcp"

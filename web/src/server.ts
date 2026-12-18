@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { healthRoutes } from "./routes/health";
+import { ouraRoutes } from "./routes/oura";
 import { activityRoutes } from "./routes/activities";
 import { trendRoutes } from "./routes/trends";
 import { metaRoutes } from "./routes/meta";
@@ -14,6 +15,7 @@ import { scheduledSync, syncStatus } from "./sync";
 
 export type Bindings = {
   DB: D1Database;
+  OURA_TOKENS?: { getByName(name: string): { getAccessToken(): Promise<string> } };
   ASSETS: Fetcher;
   /** Workers VPC service for home/proxy.py on via-server. Unset in local dev. */
   GARMIN_HOME?: Fetcher;
@@ -29,6 +31,7 @@ export type Env = { Bindings: Bindings };
 
 const app = new Hono<Env>();
 
+app.route("/api/oura", ouraRoutes);
 app.use("/api/*", cors());
 
 app.route("/api/meta", metaRoutes);
