@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import { z } from "zod";
+import { addDays } from "../brief";
 import type { Env } from "../server";
 
 export const healthRoutes = new Hono<Env>();
@@ -113,8 +115,9 @@ healthRoutes.get("/daily", async (c) => {
 // GET /api/health/dashboard
 healthRoutes.get("/dashboard", async (c) => {
   const db = c.env.DB;
-  const today = localDate();
-  const days14ago = localDate(new Date(Date.now() - 13 * 86400000));
+  const end = c.req.query("date") ?? localDate();
+  if (!z.iso.date().safeParse(end).success) return c.json({ error: "Expected YYYY-MM-DD" }, 400);
+  const start = addDays(end, -13);
 
   const [daily14, sleep14, training14, hrv14, fitnessAge, battery14] = await Promise.all([
     db.prepare(
@@ -123,9 +126,13 @@ healthRoutes.get("/dashboard", async (c) => {
         body_battery_charged, body_battery_drained, body_battery_at_wake,
         average_spo2, floors_ascended, total_kilocalories, active_kilocalories,
         moderate_intensity_minutes, vigorous_intensity_minutes, intensity_minutes_goal,
-        low_stress_seconds, medium_stress_seconds, high_stress_seconds
+        low_stress_seconds, medium_stress_seconds, high_stress_seconds,
+        body_battery_most_recent,
+        (SELECT ROUND(SUM(training_load)) FROM activity
+         WHERE DATE(start_time_local) BETWEEN DATE(daily_summary.calendar_date, '-6 days')
+         AND daily_summary.calendar_date) AS load_7d
       FROM daily_summary WHERE calendar_date BETWEEN ?1 AND ?2 ORDER BY calendar_date`
-    ).bind(days14ago, today).all(),
+    ).bind(start, end).all(),
     db.prepare(
       `SELECT calendar_date,
         ROUND(sleep_time_seconds / 3600.0, 2) AS sleep_hours,
@@ -135,23 +142,23 @@ healthRoutes.get("/dashboard", async (c) => {
         ROUND(awake_sleep_seconds / 60.0, 0) AS awake_min,
         average_hr_sleep, avg_sleep_stress
       FROM sleep WHERE calendar_date BETWEEN ?1 AND ?2 ORDER BY calendar_date`
-    ).bind(days14ago, today).all(),
+    ).bind(start, end).all(),
     db.prepare(
       `SELECT calendar_date, score, level, feedback_short, recovery_time
       FROM training_readiness WHERE calendar_date BETWEEN ?1 AND ?2 ORDER BY calendar_date`
-    ).bind(days14ago, today).all(),
+    ).bind(start, end).all(),
     db.prepare(
-      `SELECT calendar_date, weekly_avg, last_night, status, baseline_low, baseline_upper
+      `SELECT calendar_date, weekly_avg, COALESCE(last_night, last_night_avg) AS last_night, status, baseline_low, baseline_upper
       FROM hrv WHERE calendar_date BETWEEN ?1 AND ?2 ORDER BY calendar_date`
-    ).bind(days14ago, today).all(),
+    ).bind(start, end).all(),
     db.prepare(
       `SELECT calendar_date, chronological_age, fitness_age
-      FROM fitness_age ORDER BY calendar_date DESC LIMIT 1`
-    ).first(),
+      FROM fitness_age WHERE calendar_date <= ?1 ORDER BY calendar_date DESC LIMIT 1`
+    ).bind(end).first(),
     db.prepare(
       `SELECT calendar_date, charged, drained, highest, lowest, most_recent, at_wake
       FROM body_battery WHERE calendar_date BETWEEN ?1 AND ?2 ORDER BY calendar_date`
-    ).bind(days14ago, today).all(),
+    ).bind(start, end).all(),
   ]);
 
   return c.json({
