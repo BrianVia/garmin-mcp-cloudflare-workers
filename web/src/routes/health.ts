@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { Hono } from "hono";
 import type { Env } from "../server";
 
@@ -113,13 +114,15 @@ healthRoutes.get("/daily", async (c) => {
 // GET /api/health/dashboard
 healthRoutes.get("/dashboard", async (c) => {
   const db = c.env.DB;
-  const today = localDate();
-  const days14ago = localDate(new Date(Date.now() - 13 * 86400000));
+  const end = z.iso.date().safeParse(c.req.query("end") ?? localDate());
+  if (!end.success) return c.json({ error: "Expected YYYY-MM-DD" }, 400);
+  const today = end.data;
+  const days14ago = new Date(Date.parse(today) - 13 * 86400000).toISOString().slice(0, 10);
 
-  const [daily14, sleep14, training14, hrv14, fitnessAge, battery14] = await Promise.all([
+  const [daily14, sleep14, training14, hrv14, fitnessAge, battery14, loads] = await Promise.all([
     db.prepare(
       `SELECT calendar_date, total_steps, daily_step_goal, resting_heart_rate,
-        average_stress_level, body_battery_highest, body_battery_lowest,
+        average_stress_level, body_battery_highest, body_battery_lowest, body_battery_most_recent,
         body_battery_charged, body_battery_drained, body_battery_at_wake,
         average_spo2, floors_ascended, total_kilocalories, active_kilocalories,
         moderate_intensity_minutes, vigorous_intensity_minutes, intensity_minutes_goal,
@@ -128,7 +131,7 @@ healthRoutes.get("/dashboard", async (c) => {
     ).bind(days14ago, today).all(),
     db.prepare(
       `SELECT calendar_date,
-        ROUND(sleep_time_seconds / 3600.0, 2) AS sleep_hours,
+        sleep_time_seconds, ROUND(sleep_time_seconds / 3600.0, 2) AS sleep_hours,
         ROUND(deep_sleep_seconds / 60.0, 0) AS deep_min,
         ROUND(light_sleep_seconds / 60.0, 0) AS light_min,
         ROUND(rem_sleep_seconds / 60.0, 0) AS rem_min,
@@ -141,16 +144,21 @@ healthRoutes.get("/dashboard", async (c) => {
       FROM training_readiness WHERE calendar_date BETWEEN ?1 AND ?2 ORDER BY calendar_date`
     ).bind(days14ago, today).all(),
     db.prepare(
-      `SELECT calendar_date, weekly_avg, last_night, status, baseline_low, baseline_upper
+      `SELECT calendar_date, weekly_avg, COALESCE(last_night, last_night_avg) AS last_night, status, baseline_low, baseline_upper
       FROM hrv WHERE calendar_date BETWEEN ?1 AND ?2 ORDER BY calendar_date`
     ).bind(days14ago, today).all(),
     db.prepare(
       `SELECT calendar_date, chronological_age, fitness_age
-      FROM fitness_age ORDER BY calendar_date DESC LIMIT 1`
-    ).first(),
+      FROM fitness_age WHERE calendar_date <= ?1 ORDER BY calendar_date DESC LIMIT 1`
+    ).bind(today).first(),
     db.prepare(
       `SELECT calendar_date, charged, drained, highest, lowest, most_recent, at_wake
       FROM body_battery WHERE calendar_date BETWEEN ?1 AND ?2 ORDER BY calendar_date`
+    ).bind(days14ago, today).all(),
+    db.prepare(
+      `SELECT DATE(start_time_local) AS calendar_date, SUM(training_load) AS load
+       FROM activity WHERE DATE(start_time_local) BETWEEN DATE(?1, '-6 days') AND ?2
+       GROUP BY DATE(start_time_local) ORDER BY calendar_date`
     ).bind(days14ago, today).all(),
   ]);
 
@@ -161,6 +169,7 @@ healthRoutes.get("/dashboard", async (c) => {
     hrv: hrv14.results,
     fitness_age: fitnessAge,
     body_battery: battery14.results,
+    training_load: loads.results,
   });
 });
 
