@@ -65,8 +65,9 @@ tonalRoutes.get("/", async (c) => {
   try {
     const owner = c.env.TONAL_SESSION?.getByName("owner");
     if (owner) return c.json(await readTonal(owner));
-  } catch {
-    // Tonal errors can include upstream response bodies. Never log or return them.
+  } catch (error) {
+    // Tonal errors can include upstream response bodies. Log only the error type.
+    console.error("tonal read failed:", error instanceof Error ? error.name : typeof error);
   }
   return c.json({ error: "Tonal unavailable" }, 503);
 });

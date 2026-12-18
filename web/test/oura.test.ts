@@ -26,7 +26,9 @@ test("rejects unauthenticated reads and invalid dates before accessing OAuth", a
 });
 
 test("matches the wake date, excludes naps and returns only comparison fields", async () => {
-  globalThis.fetch = async (url) => {
+  globalThis.fetch = async (url, init) => {
+    // workerd throws on redirect: "error" ("does not make sense at the edge"), so mocks must reject it too.
+    if (init?.redirect !== "manual") throw new TypeError("Invalid redirect value");
     const path = new URL(url).pathname;
     const data = path.endsWith("/sleep") ? [
       { day, type: "nap", total_sleep_duration: 9999 },
@@ -51,4 +53,9 @@ test("distinguishes missing records from upstream errors without leaking details
   const res = await request();
   expect(res.status).toBe(503);
   expect(await res.json()).toEqual({ error: "Oura unavailable" });
+});
+
+test("treats an upstream redirect as unavailable", async () => {
+  globalThis.fetch = async () => new Response(null, { status: 302, headers: { Location: "https://example.com" } });
+  expect((await request()).status).toBe(503);
 });
