@@ -23,7 +23,6 @@ export function Replay({ day, channels }: { day: string; channels: Channel[] }) 
   const [speed, setSpeed] = useState(3600);
   const position = useRef(available ? first + (last - first) * 0.53 : start);
   const root = useRef<HTMLElement>(null);
-  const seek = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!available) return;
@@ -32,7 +31,7 @@ export function Replay({ day, channels }: { day: string; channels: Channel[] }) 
     const numbers = el.querySelectorAll<HTMLElement>(".reading");
     const clock = el.querySelector<HTMLElement>(".position")!;
     const cursor = el.querySelector<HTMLElement>(".cursor")!;
-    const slider = seek.current!;
+    const slider = el.querySelector("input")!;
     function paint(ts: number) {
       position.current = ts;
       cursor.style.transform = `translateX(${(ts - start) / duration * 100}%)`;
@@ -45,7 +44,7 @@ export function Replay({ day, channels }: { day: string; channels: Channel[] }) 
       plots.forEach((plot, i) => {
         const p = plot.at(ts);
         const dot = dots[i]!;
-        dot.hidden = !p;
+        dot.toggleAttribute("hidden", !p);
         if (p) dot.style.transform = `translateY(${p.y}%)`;
         const value = String(p?.value ?? "—");
         if (numbers[i]!.textContent !== value) numbers[i]!.textContent = value;
@@ -54,7 +53,7 @@ export function Replay({ day, channels }: { day: string; channels: Channel[] }) 
     let frame = 0;
     let previous = 0;
     function tick(now: number) {
-      const next = position.current + (previous ? now - previous : 0) * speed;
+      const next = Math.max(first, position.current + (previous ? now - previous : 0) * speed);
       previous = now;
       paint(next > last ? first : next);
       frame = requestAnimationFrame(tick);
@@ -87,7 +86,8 @@ export function Replay({ day, channels }: { day: string; channels: Channel[] }) 
   const hours = duration / 3600000;
   return <section class="scope module" ref={root} aria-label="Telemetry replay">
     <div class="module-head">
-      <h2><Icon name="pulse" />{hours}h replay</h2>
+      <h2><Icon name="pulse" />{available ? hours + "h replay" : "Daily summary"}</h2>
+      {available && <span class="hint">Drag a trace to inspect</span>}
       {available && <div class="transport">
         <span class="position" />
         <button title="Restart replay" aria-label="Restart replay" onClick={() => {
@@ -132,7 +132,7 @@ export function Replay({ day, channels }: { day: string; channels: Channel[] }) 
         <div class="cursor" aria-hidden="true">
           {channels.map(c => <div class="probe" style={{ color: c.color }} />)}
         </div>
-        <input ref={seek} aria-label="Scrub telemetry" type="range" min={start} max={start + duration - 1} step={60000}
+        <input title="Drag to inspect · arrows move one minute · space toggles replay" aria-label="Scrub telemetry" type="range" min={start} max={start + duration - 1} step={60000}
           onKeyDown={e => { if (e.key === " ") { e.preventDefault(); setPlaying(!playing); } }} />
       </div>}
     </div>

@@ -65,7 +65,27 @@ export function InteractiveChart({ series, height = 100, showFill = true, childr
         viewBox={`0 0 ${w} ${height}`}
         style={`width:100%;height:${height}px;cursor:crosshair`}
         preserveAspectRatio="none"
-        onMouseMove={handleMouseMove}
+        onPointerMove={handleMouseMove}
+        tabIndex={0}
+        role="slider"
+        aria-label={series[0]?.label}
+        aria-valuemin={0}
+        aria-valuemax={(series[0]?.points.length ?? 1) - 1}
+        aria-valuenow={hoverIdx ?? 0}
+        aria-valuetext={series.map(s => {
+          const point = s.points[hoverIdx ?? 0];
+          return point ? `${point.label} ${point.value}${s.unit}` : "";
+        }).join(", ")}
+        onBlur={() => setHoverIdx(null)}
+        onFocus={() => setHoverIdx(0)}
+        onKeyDown={e => {
+          const end = (series[0]?.points.length ?? 1) - 1;
+          const keys: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, Home: -end, End: end };
+          const step = keys[e.key];
+          if (step == null) return;
+          e.preventDefault();
+          setHoverIdx(Math.min(end, Math.max(0, (hoverIdx ?? 0) + step)));
+        }}
         onMouseLeave={() => setHoverIdx(null)}
       >
         {children}

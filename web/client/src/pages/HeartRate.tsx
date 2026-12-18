@@ -1,3 +1,5 @@
+import { timeET, validDay } from "../lib/monitor";
+import { addDays, localToday } from "../../../src/brief";
 import { useApi } from "../lib/hooks";
 import { useQueryState } from "../lib/useQueryState";
 import { round, formatDate } from "../lib/format";
@@ -23,10 +25,6 @@ interface HrDetail {
 
 const ZONE_COLORS = ["#7b8fa1", "#5aa39b", "#7ea067", "#d4a757", "#d2554f"];
 const ZONE_BOUNDARIES = [97, 116, 136, 155, 175, 194]; // from hr_zones table
-
-function formatTime(ts: number): string {
-  return new Date(ts).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
-}
 
 function getZone(hr: number): number {
   for (let i = ZONE_BOUNDARIES.length - 1; i >= 0; i--) {
@@ -81,9 +79,9 @@ function HrDayChart({ data, height = 120 }: { data: IntradayPoint[]; height?: nu
   const avg = Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 
   const points = data.map((d, i) => ({
-    x: i / (data.length - 1),
+    x: i / Math.max(data.length - 1, 1),
     value: d.value,
-    label: `${formatTime(d.timestamp_gmt)} — Z${getZone(d.value) + 1}`,
+    label: `${timeET(d.timestamp_gmt)} — Z${getZone(d.value) + 1}`,
   }));
 
   // Zone time distribution
@@ -108,7 +106,7 @@ function HrDayChart({ data, height = 120 }: { data: IntradayPoint[]; height?: nu
             const idx = Math.min(Math.floor(f * (data.length - 1)), data.length - 1);
             return (
               <span key={f} style="font-size:0.65rem;color:var(--text-dim)">
-                {formatTime(data[idx]!.timestamp_gmt)}
+                {timeET(data[idx]!.timestamp_gmt)}
               </span>
             );
           })}
@@ -152,26 +150,26 @@ function HrDayChart({ data, height = 120 }: { data: IntradayPoint[]; height?: nu
 
 export function HeartRate() {
   const [selectedDate, setSelectedDate] = useQueryState("date", "");
-  const { data, loading } = useApi<HrRow[]>("/health/heart-rate", { days: "30" });
+  const end = validDay(selectedDate) ? selectedDate : localToday();
+  const recent = { start: addDays(end, -29), end };
+  const { data, loading } = useApi<HrRow[]>("/health/heart-rate", recent);
   const { data: detail } = useApi<HrDetail | null>(
-    selectedDate ? `/health/heart-rate/${selectedDate}` : "/health/heart-rate",
+    selectedDate ? `/health/heart-rate/${end}` : "/health/heart-rate",
     selectedDate ? undefined : { days: "0" }
   );
 
   if (loading) return <div class="loading">Loading...</div>;
   if (!data?.length) return <div class="loading">No heart rate data</div>;
 
-  const latest = data[data.length - 1]!;
+  const latest = data.at(-1)!;
 
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">The Engine</div>
-        <h1>
-          Heart <em>rate</em>
-        </h1>
+        <div class="eyebrow">Cardiovascular</div>
+        <h1>Heart rate</h1>
         <div class="dateline">
-          <span>Last 30 days</span>
+          <span>{selectedDate ? formatDate(end) : "Last 30 days"}</span>
           <span class="sep">/</span>
           <span class="accent">Select a date for 24h detail</span>
         </div>

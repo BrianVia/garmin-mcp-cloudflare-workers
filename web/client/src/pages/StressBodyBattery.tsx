@@ -1,3 +1,5 @@
+import { timeET, validDay } from "../lib/monitor";
+import { addDays, localToday } from "../../../src/brief";
 import { useApi } from "../lib/hooks";
 import { useQueryState } from "../lib/useQueryState";
 import { round, formatDate } from "../lib/format";
@@ -43,10 +45,6 @@ interface DayDetail {
   body_battery: BatteryPoint[];
 }
 
-function formatTime(ts: number): string {
-  return new Date(ts).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
-}
-
 function IntradayChart({
   data, color, label, unit, height = 80,
 }: {
@@ -63,9 +61,9 @@ function IntradayChart({
   const avg = Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 
   const points = data.map((d, i) => ({
-    x: i / (data.length - 1),
+    x: i / Math.max(data.length - 1, 1),
     value: d.value,
-    label: formatTime(d.timestamp_gmt),
+    label: timeET(d.timestamp_gmt),
   }));
 
   return (
@@ -80,7 +78,7 @@ function IntradayChart({
       <div style="display:flex;justify-content:space-between;margin-bottom:0.25rem">
         {[0, 0.25, 0.5, 0.75, 1].map((f) => {
           const idx = Math.min(Math.floor(f * (data.length - 1)), data.length - 1);
-          return <span key={f} style="font-size:0.65rem;color:var(--text-dim)">{formatTime(data[idx]!.timestamp_gmt)}</span>;
+          return <span key={f} style="font-size:0.65rem;color:var(--text-dim)">{timeET(data[idx]!.timestamp_gmt)}</span>;
         })}
       </div>
 
@@ -205,23 +203,23 @@ function DayDrilldown({ date }: { date: string }) {
 
 export function StressBodyBattery() {
   const [selectedDate, setSelectedDate] = useQueryState("date", "");
-  const { data: stressData, loading: l1 } = useApi<StressRow[]>("/health/stress", { days: "30" });
-  const { data: batteryData, loading: l2 } = useApi<BatteryRow[]>("/health/body-battery", { days: "30" });
+  const end = validDay(selectedDate) ? selectedDate : localToday();
+  const recent = { start: addDays(end, -29), end };
+  const { data: stressData, loading: l1 } = useApi<StressRow[]>("/health/stress", recent);
+  const { data: batteryData, loading: l2 } = useApi<BatteryRow[]>("/health/body-battery", recent);
 
   if (l1 || l2) return <div class="loading">Loading...</div>;
 
-  const latestStress = stressData?.[stressData.length - 1];
-  const latestBattery = batteryData?.[batteryData.length - 1];
+  const latestStress = stressData?.at(-1);
+  const latestBattery = batteryData?.at(-1);
 
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">Reservoirs</div>
-        <h1>
-          Stress &amp; <em>battery</em>
-        </h1>
+        <div class="eyebrow">Recovery</div>
+        <h1>Stress &amp; battery</h1>
         <div class="dateline">
-          <span>Last 30 days</span>
+          <span>{selectedDate ? formatDate(end) : "Last 30 days"}</span>
           <span class="sep">/</span>
           <span class="accent">Select a date for 24h detail</span>
         </div>
@@ -263,7 +261,7 @@ export function StressBodyBattery() {
         </div>
       )}
 
-      {selectedDate && <DayDrilldown date={selectedDate} />}
+      {selectedDate && <DayDrilldown date={end} />}
 
       <div class="table-wrap">
         <h3>Daily Summary</h3>

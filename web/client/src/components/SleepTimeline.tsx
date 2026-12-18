@@ -1,3 +1,6 @@
+import { InteractiveChart } from "./InteractiveChart";
+import { stageTime, timeET as formatTime } from "../lib/monitor";
+
 interface Level {
   start_gmt: string;
   end_gmt: string;
@@ -33,13 +36,6 @@ const LEVEL_NAMES: Record<number, string> = {
   2: "REM",
   3: "Awake",
 };
-
-import { InteractiveChart } from "./InteractiveChart";
-
-function formatTime(ts: number): string {
-  const d = new Date(ts);
-  return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
-}
 
 function TimeSeriesLine({
   data,
@@ -100,7 +96,8 @@ export function SleepTimeline({ levels, heartRate, hrv, stress, bodyBattery, res
   startHour.setMinutes(0, 0, 0);
   let hourTs = startHour.getTime() + 3600000;
   while (hourTs < sleepEnd) {
-    hours.push({ ts: hourTs, label: formatTime(hourTs) });
+    if (Math.min(hourTs - sleepStart, sleepEnd - hourTs) > totalDuration * 0.08)
+      hours.push({ ts: hourTs, label: formatTime(hourTs) });
     hourTs += 3600000;
   }
 
@@ -124,8 +121,8 @@ export function SleepTimeline({ levels, heartRate, hrv, stress, bodyBattery, res
 
         <div style="position:relative;height:36px;border-radius:6px;overflow:hidden;background:var(--bg)">
           {levels.map((lvl, i) => {
-            const start = new Date(lvl.start_gmt).getTime();
-            const end = new Date(lvl.end_gmt).getTime();
+            const start = stageTime(lvl.start_gmt);
+            const end = stageTime(lvl.end_gmt);
             const left = ((start - sleepStart) / totalDuration) * 100;
             const width = ((end - start) / totalDuration) * 100;
             return (
@@ -154,7 +151,7 @@ export function SleepTimeline({ levels, heartRate, hrv, stress, bodyBattery, res
             const left = ((h.ts - sleepStart) / totalDuration) * 100;
             return (
               <span
-                key={h.ts}
+                key={h.ts} class="hour-label"
                 style={`position:absolute;left:${left}%;transform:translateX(-50%);font-size:0.65rem;color:var(--text-dim)`}
               >
                 {h.label}

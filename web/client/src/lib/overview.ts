@@ -73,7 +73,6 @@ export interface DashboardData {
   body_battery: BatteryRow[];
 }
 
-
 export function readings(data: DashboardData, day: string) {
   const matches = (row: { calendar_date: string }) => row.calendar_date === day;
   const daily = data.daily.find(matches);

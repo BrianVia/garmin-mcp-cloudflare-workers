@@ -51,3 +51,13 @@ export function trace(points: Sample[], start: number, duration: number) {
   }
   return { low, high, segments, at, first: samples[0]?.timestamp_gmt, last: samples.at(-1)?.timestamp_gmt };
 }
+
+// Sleep stages are stored as UTC strings, sometimes without a zone suffix.
+export function stageTime(value: string) {
+  const iso = value.replace(" ", "T");
+  return Date.parse(/Z$|[+-]\d\d:?\d\d$/i.test(iso) ? iso : iso + "Z");
+}
+
+export function validDay(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && addDays(value, 0) === value;
+}

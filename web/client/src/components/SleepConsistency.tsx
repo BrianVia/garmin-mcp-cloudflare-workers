@@ -49,8 +49,7 @@ export function SleepConsistency({ data }: Props) {
 
   const barHeight = 16;
   const gap = 4;
-  const chartHeight = entries.length * (barHeight + gap);
-  const w = 100;
+
 
   return (
     <div class="chart-container">
@@ -62,6 +61,7 @@ export function SleepConsistency({ data }: Props) {
       </div>
 
       <div style="position:relative;overflow-x:auto">
+        <div style={{ minWidth: 60 + Math.ceil(hourRange + 1) * 56 }}>
         {/* Hour labels */}
         <div style="display:flex;justify-content:space-between;margin-bottom:0.5rem;padding-left:60px">
           {Array.from({ length: Math.ceil(hourRange) + 1 }, (_, i) => {
@@ -104,6 +104,7 @@ export function SleepConsistency({ data }: Props) {
             </div>
           );
         })}
+        </div>
       </div>
     </div>
   );

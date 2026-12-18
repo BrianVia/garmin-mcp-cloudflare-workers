@@ -23,6 +23,7 @@ export function Dashboard() {
 }
 
 function Monitor({ day }: { day: string }) {
+  const [selected, setSelected] = useState<Activity | null>(null);
   const overview = useApi<DashboardData>("/health/dashboard", { date: day });
   const heart = useApi<{ heart_rate: Sample[] }>(`/health/heart-rate/${day}`);
   const recovery = useApi<{ stress: Sample[]; body_battery: Sample[] }>(`/health/stress/${day}`);
@@ -42,7 +43,7 @@ function Monitor({ day }: { day: string }) {
   const high = battery?.highest ?? daily?.body_battery_highest;
   const sync = data.sync?.sync_date && Date.parse(data.sync.sync_date);
   const stale = sync && Date.now() - sync > 7200000;
-  const activity = activities.data?.[0];
+  const latest = activities.data?.[0];
   const indicators: [SymbolName, string, string | number, string, number[], string, string][] = [
     ["sleep", "Sleep", sleep?.sleep_hours == null ? "Pending" : formatMinutes(Math.round(sleep.sleep_hours * 60)), "",
       data.sleep.map(r => r.sleep_hours), "var(--violet)", "/sleep?date=" + day],
@@ -63,7 +64,7 @@ function Monitor({ day }: { day: string }) {
           points: recovery.data?.body_battery ?? [], summary: `Latest  ${current ?? "—"}`, fallback: current },
       ]} />
       <aside class="module outlook">
-        <a class="ready" href={"/training?date=" + day}>
+        <a class={training && training.score < 25 ? "ready low" : "ready"} href={"/training?date=" + day}>
           <h2>Readiness <Icon name="arrow" size={14} /></h2>
           <div><strong>{training?.score ?? "—"}</strong> <small>/100</small></div>
           <p>{training?.feedback_short?.replaceAll("_", " ").toLowerCase() ?? training?.level ?? "Awaiting data"}</p>
@@ -73,7 +74,9 @@ function Monitor({ day }: { day: string }) {
           <a class="indicator" key={label} href={href} style={{ "--tone": color }}>
             <Icon name={icon} size={17} /><span>{label}</span>
             <b>{value} <small>{unit}</small></b>
-            <Sparkline data={points.filter(Number.isFinite)} height={27} color={color} />
+            {icon === "load" ? <div class="sparkline load" aria-label="Daily training load">
+              {points.map(n => <i style={{ height: Math.max(2, n * 100 / Math.max(...points, 1)) + "%" }} />)}
+            </div> : <Sparkline data={points.filter(Number.isFinite)} height={27} color={color} />}
           </a>
         ))}
       </aside>
@@ -91,19 +94,34 @@ function Monitor({ day }: { day: string }) {
           {data.night?.sleep_end_local && <a href={"/sleep?date=" + day}><time>{new Date(data.night.sleep_end_local).toISOString().slice(11,16)}</time>
             <Icon name="sun" />Wake up<small>{sleep?.sleep_hours != null && formatMinutes(Math.round(sleep.sleep_hours * 60))}</small></a>}
           {activities.data?.filter(a => a.date.startsWith(day)).reverse().map(a =>
-            <a href="#last-activity" key={a.id}><time>{a.date.slice(11,16)}</time><Icon name="activity" />{a.name || a.type}<small>{formatMinutes(a.duration_min)}</small></a>)}
+            <button onClick={() => setSelected(a)} key={a.id}><time>{a.date.slice(11,16)}</time><Icon name="activity" />{a.name || a.type}<small>{formatMinutes(a.duration_min)}</small></button>)}
           {sync && localToday(new Date(sync)) === day && <div><time>{timeET(sync)}</time><Icon name="signal" />Garmin sync<small>{stale ? "Stale" : "OK"}</small></div>}
-          {!data.night && !activity?.date.startsWith(day) && <p>No sleep or activity events</p>}
+          {!data.night && !latest?.date.startsWith(day) && <p>No sleep or activity events</p>}
         </div>
       </div>
-      <Latest items={activities.data ?? []} day={day} />
+      <section class="module latest" id="last-activity">
+        <div class="module-head"><h2><Icon name="activity" />Last activity</h2><a href="/activities">View all <Icon name="arrow" size={13} /></a></div>
+        {latest ? <button class="workout" onClick={() => setSelected(latest)}>
+          <div>{latest.name || latest.type}<small>{latest.date.startsWith(day) ? latest.date.slice(11,16) : formatDate(latest.date.slice(0,10))}</small></div>
+          <div class="totals-bottom">
+            <span>Distance<b>{formatDistanceKm(latest.distance_km)}</b></span>
+            <span>Duration<b>{formatDuration(latest.duration_min * 60)}</b></span>
+            <span>Avg HR<b>{latest.avg_hr ?? "—"} <small>bpm</small></b></span>
+          </div>
+        </button> : <p>No recent activity</p>}
+        {selected && <dialog aria-label="Activity details" ref={el => { if (el && !el.open) el.showModal(); }} onClose={() => setSelected(null)}>
+          <button aria-label="Close activity" onClick={() => setSelected(null)}>Close</button>
+          <h2>{selected.name}</h2>
+          <ActivityDetail id={selected.id} />
+        </dialog>}
+      </section>
       <section class="module totals">
         <div class="module-head"><h2><Icon name="target" />Daily totals</h2><a href="/trends?metric=steps">Trends <Icon name="arrow" size={13} /></a></div>
         <a class="steps" href="/trends?metric=steps">Steps <b>{daily?.total_steps?.toLocaleString() ?? "—"} <small>/ {daily?.daily_step_goal?.toLocaleString() ?? "—"}</small></b></a>
         <div class="track"><div style={{ width: (daily?.daily_step_goal ? Math.min(100, 100 * daily.total_steps / daily.daily_step_goal) : 0) + "%" }} /></div>
         <div class="totals-bottom">
           <a href="/trends?metric=calories">Calories<b>{daily?.total_kilocalories?.toLocaleString() ?? "—"}</b></a>
-          <a href="/trends?metric=active_minutes">Intensity<b>{daily ? (daily.moderate_intensity_minutes ?? 0) + (daily.vigorous_intensity_minutes ?? 0) : "—"} <small>min</small></b></a>
+          <a href="/trends?metric=active_minutes">Intensity<b>{daily ? (daily.moderate_intensity_minutes ?? 0) + (daily.vigorous_intensity_minutes ?? 0) : "—"} <small>{daily?.intensity_minutes_goal ? "/ " + daily.intensity_minutes_goal : "min"}</small></b></a>
           <a href="/trends?metric=floors">Floors<b>{round(daily?.floors_ascended, 0)}</b></a>
         </div>
       </section>
@@ -116,25 +134,4 @@ function Monitor({ day }: { day: string }) {
       <a href="/docs/" target="_blank" rel="noopener">API docs <Icon name="arrow" size={13} /></a>
     </footer>
   </>;
-}
-
-function Latest({ items, day }: { items: Activity[]; day: string }) {
-  const [selected, setSelected] = useState<Activity | null>(null);
-  const latest = items[0];
-  return <section class="module latest" id="last-activity">
-    <div class="module-head"><h2><Icon name="activity" />Last activity</h2><a href="/activities">View all <Icon name="arrow" size={13} /></a></div>
-    {latest ? <button class="workout" onClick={() => setSelected(latest)}>
-      <div>{latest.name || latest.type}<small>{latest.date.startsWith(day) ? latest.date.slice(11,16) : formatDate(latest.date.slice(0,10))}</small></div>
-      <div class="totals-bottom">
-        <span>Distance<b>{formatDistanceKm(latest.distance_km)}</b></span>
-        <span>Duration<b>{formatDuration(latest.duration_min * 60)}</b></span>
-        <span>Avg HR<b>{latest.avg_hr ?? "—"} <small>bpm</small></b></span>
-      </div>
-    </button> : <p>No recent activity</p>}
-    {selected && <dialog ref={el => { if (el && !el.open) el.showModal(); }} onClose={() => setSelected(null)}>
-      <button aria-label="Close activity" onClick={() => setSelected(null)}>Close</button>
-      <h2>{selected.name}</h2>
-      <ActivityDetail id={selected.id} />
-    </dialog>}
-  </section>;
 }

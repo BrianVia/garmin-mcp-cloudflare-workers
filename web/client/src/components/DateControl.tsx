@@ -1,13 +1,13 @@
 import { addDays, localToday } from "../../../src/brief";
 import { formatDateFull } from "../lib/format";
 import { useQueryState } from "../lib/useQueryState";
+import { validDay } from "../lib/monitor";
 import { Icon } from "./Icon";
 
 export function useDate() {
   const today = localToday();
   const [date, setDate] = useQueryState("date", today);
-  const valid = /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= today && Number.isFinite(Date.parse(date)) && addDays(date, 0) === date;
-  const day = valid ? date : today;
+  const day = validDay(date) && date <= today ? date : today;
   return { day, controls: (
     <div class="date-control">
       <button aria-label="Previous day" onClick={() => setDate(addDays(day, -1))}><Icon name="prev" /></button>
