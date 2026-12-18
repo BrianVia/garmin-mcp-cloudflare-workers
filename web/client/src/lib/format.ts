@@ -67,8 +67,14 @@ export function round(n: number | null | undefined, decimals = 1): string {
 
 export function formatMinutes(min: number | null | undefined): string {
   if (min == null) return "--";
-  const h = Math.floor(min / 60);
-  const m = Math.round(min % 60);
+  const h = Math.floor(Math.round(min) / 60);
+  const m = Math.round(min) % 60;
   if (h === 0) return `${m}m`;
   return `${h}h ${m}m`;
+}
+
+// Garmin stage times are UTC even when SQLite returns them without a zone.
+export function utc(value: string): number {
+  const iso = value.replace(" ", "T");
+  return Date.parse(/Z$|[+-]\d{2}:?\d{2}$/.test(iso) ? iso : iso + "Z");
 }

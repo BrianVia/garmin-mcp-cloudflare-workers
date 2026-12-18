@@ -82,7 +82,7 @@ function TrendChart({ data, color, label, unit, height = 140 }: { data: Array<{ 
   const unitSuffix = unit ? ` ${unit}` : "";
 
   const points = data.map((d, i) => ({
-    x: i / (data.length - 1),
+    x: i / Math.max(data.length - 1, 1),
     value: d.value,
     label: d.period,
   }));

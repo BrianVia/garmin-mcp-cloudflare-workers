@@ -81,7 +81,7 @@ function HrDayChart({ data, height = 120 }: { data: IntradayPoint[]; height?: nu
   const avg = Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 
   const points = data.map((d, i) => ({
-    x: i / (data.length - 1),
+    x: i / Math.max(data.length - 1, 1),
     value: d.value,
     label: `${formatTime(d.timestamp_gmt)} — Z${getZone(d.value) + 1}`,
   }));
@@ -153,11 +153,6 @@ function HrDayChart({ data, height = 120 }: { data: IntradayPoint[]; height?: nu
 export function HeartRate() {
   const [selectedDate, setSelectedDate] = useQueryState("date", "");
   const { data, loading } = useApi<HrRow[]>("/health/heart-rate", { days: "30" });
-  const { data: detail } = useApi<HrDetail | null>(
-    selectedDate ? `/health/heart-rate/${selectedDate}` : "/health/heart-rate",
-    selectedDate ? undefined : { days: "0" }
-  );
-
   if (loading) return <div class="loading">Loading...</div>;
   if (!data?.length) return <div class="loading">No heart rate data</div>;
 
@@ -208,12 +203,7 @@ export function HeartRate() {
         ))}
       </div>
 
-      {selectedDate && detail && 'heart_rate' in detail && detail.heart_rate?.length > 0 && (
-        <>
-          <CopyButtons data={{ ...detail, date: selectedDate }} buildMarkdown={buildHrMarkdown} />
-          <HrDayChart data={detail.heart_rate} />
-        </>
-      )}
+      {selectedDate && <HeartDay key={selectedDate} date={selectedDate} />}
 
       <div class="table-wrap">
         <h3>Daily Summary</h3>
@@ -242,4 +232,14 @@ export function HeartRate() {
       </div>
     </div>
   );
+}
+
+export function HeartDay({ date }: { date: string }) {
+  const { data, loading } = useApi<HrDetail>("/health/heart-rate/" + date);
+  if (loading) return <div class="loading">Loading heart rate…</div>;
+  if (!data?.heart_rate?.length) return <p>No heart rate samples for this day.</p>;
+  return <>
+    <CopyButtons data={{ ...data, date }} buildMarkdown={buildHrMarkdown} />
+    <HrDayChart data={data.heart_rate} />
+  </>;
 }

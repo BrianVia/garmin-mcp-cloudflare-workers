@@ -1,3 +1,4 @@
+import { utc } from "../lib/format";
 interface Level {
   start_gmt: string;
   end_gmt: string;
@@ -108,11 +109,11 @@ export function SleepTimeline({ levels, heartRate, hrv, stress, bodyBattery, res
     <div>
       {/* Stage timeline */}
       <div style="margin-bottom:0.25rem">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-bottom:0.5rem">
           <span style="font-size:0.75rem;font-weight:600;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.05em">
             Sleep Stages
           </span>
-          <div style="display:flex;gap:1rem">
+          <div style="display:flex;gap:0.65rem;flex-wrap:wrap">
             {Object.entries(LEVEL_NAMES).map(([k, name]) => (
               <span key={k} style="display:flex;align-items:center;gap:0.25rem;font-size:0.7rem;color:var(--text-dim)">
                 <span style={`width:10px;height:10px;border-radius:2px;background:${LEVEL_COLORS[Number(k)]}`} />
@@ -124,8 +125,8 @@ export function SleepTimeline({ levels, heartRate, hrv, stress, bodyBattery, res
 
         <div style="position:relative;height:36px;border-radius:6px;overflow:hidden;background:var(--bg)">
           {levels.map((lvl, i) => {
-            const start = new Date(lvl.start_gmt).getTime();
-            const end = new Date(lvl.end_gmt).getTime();
+            const start = utc(lvl.start_gmt);
+            const end = utc(lvl.end_gmt);
             const left = ((start - sleepStart) / totalDuration) * 100;
             const width = ((end - start) / totalDuration) * 100;
             return (
@@ -152,9 +153,10 @@ export function SleepTimeline({ levels, heartRate, hrv, stress, bodyBattery, res
           </span>
           {hours.map((h) => {
             const left = ((h.ts - sleepStart) / totalDuration) * 100;
+            if (left < 10 || left > 90) return null;
             return (
               <span
-                key={h.ts}
+                class="hour-tick" key={h.ts}
                 style={`position:absolute;left:${left}%;transform:translateX(-50%);font-size:0.65rem;color:var(--text-dim)`}
               >
                 {h.label}

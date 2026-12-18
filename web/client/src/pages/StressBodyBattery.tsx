@@ -63,7 +63,7 @@ function IntradayChart({
   const avg = Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 
   const points = data.map((d, i) => ({
-    x: i / (data.length - 1),
+    x: i / Math.max(data.length - 1, 1),
     value: d.value,
     label: formatTime(d.timestamp_gmt),
   }));
@@ -173,7 +173,7 @@ function buildStressMarkdown(data: DayDetail & { date: string }): string {
   return lines.join("\n");
 }
 
-function DayDrilldown({ date }: { date: string }) {
+export function DayDrilldown({ date }: { date: string }) {
   const { data, loading } = useApi<DayDetail>(`/health/stress/${date}`);
 
   if (loading) return <div class="loading">Loading...</div>;

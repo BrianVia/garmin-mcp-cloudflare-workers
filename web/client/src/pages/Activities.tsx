@@ -5,7 +5,7 @@ import { formatDate, formatDistanceKm, formatDuration, formatPace, kmToMiles, ro
 import { MetricCard } from "../components/MetricCard";
 import { ActivityDetail } from "../components/ActivityDetail";
 
-interface Activity {
+export interface Activity {
   id: number;
   name: string;
   type: string;
@@ -98,7 +98,7 @@ export function Activities() {
                     onClick={() => setExpandedId(expandedId === a.id ? null : a.id)}
                     style="cursor:pointer"
                   >
-                    <td>{formatDate(a.date?.slice(0, 10) ?? "")}</td>
+                    <td><button class="row-toggle" aria-expanded={expandedId === a.id}>{formatDate(a.date?.slice(0, 10) ?? "")}</button></td>
                     <td>{a.name}</td>
                     <td><span class="badge badge-blue">{a.type}</span></td>
                     <td>{a.duration_min ? formatDuration(a.duration_min * 60) : "--"}</td>

@@ -1,3 +1,4 @@
+import { offset } from "../lib/brief";
 import { useApi } from "../lib/hooks";
 import { round, formatDate, formatDistanceMeters, formatDuration, metersToMiles } from "../lib/format";
 import { MetricCard } from "../components/MetricCard";
@@ -83,8 +84,9 @@ function FactorBar({ label, pct }: { label: string; pct: number }) {
   );
 }
 
-export function Training() {
-  const { data, loading } = useApi<TrainingData>("/health/training", { days: "30" });
+export function Training({ end }: { end?: string }) {
+  const range: Record<string, string> = end ? { start: offset(end, -29), end } : { days: "30" };
+  const { data, loading } = useApi<TrainingData>("/health/training", range);
   const { data: prs } = useApi<PersonalRecord[]>("/health/personal-records");
 
   if (loading) return <div class="loading">Loading...</div>;

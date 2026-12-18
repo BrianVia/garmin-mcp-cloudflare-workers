@@ -1,6 +1,6 @@
 import { useApi } from "../lib/hooks";
 import { useQueryState } from "../lib/useQueryState";
-import { round, formatDate, formatMinutes } from "../lib/format";
+import { round, formatDate, formatMinutes, utc } from "../lib/format";
 import { MetricCard } from "../components/MetricCard";
 import { SleepBar } from "../components/SleepBar";
 import { Sparkline } from "../components/Sparkline";
@@ -31,7 +31,7 @@ interface SleepTimeRow {
   personalized_insight: string;
 }
 
-interface SleepDetail {
+export interface SleepDetail {
   summary: SleepRow;
   times: {
     sleep_start_local: number;
@@ -137,7 +137,7 @@ function buildSleepMarkdown(data: SleepDetail & { date: string }): string {
   return lines.join("\n");
 }
 
-function NightDetail({ date }: { date: string }) {
+export function NightDetail({ date }: { date: string }) {
   const { data, loading } = useApi<SleepDetail>(`/health/sleep/${date}`);
 
   if (loading) return <div class="loading" style="padding:1.5rem">Loading night detail...</div>;
@@ -153,8 +153,8 @@ function NightDetail({ date }: { date: string }) {
         stress={data.stress}
         bodyBattery={data.body_battery}
         respiration={data.respiration}
-        sleepStart={data.times.sleep_start_gmt}
-        sleepEnd={data.times.sleep_end_gmt}
+        sleepStart={data.times?.sleep_start_gmt ?? utc(data.levels[0]!.start_gmt)}
+        sleepEnd={data.times?.sleep_end_gmt ?? utc(data.levels.at(-1)!.end_gmt)}
       />
     </div>
   );
@@ -250,7 +250,7 @@ export function Sleep() {
                   }
                   style="cursor:pointer"
                 >
-                  <td>{formatDate(d.calendar_date)}</td>
+                  <td><button class="row-toggle" aria-expanded={expandedDate === d.calendar_date}>{formatDate(d.calendar_date)}</button></td>
                   <td>{round(d.sleep_hours)}h</td>
                   <td>{formatMinutes(d.deep_min)}</td>
                   <td>{formatMinutes(d.light_min)}</td>
