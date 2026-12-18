@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { z } from "zod";
 import type { Env } from "../server";
 
 export const healthRoutes = new Hono<Env>();
@@ -107,6 +108,35 @@ healthRoutes.get("/daily", async (c) => {
   )
     .bind(start, end)
     .all();
+  return c.json(rows.results);
+});
+
+// Two weeks of portraits, plus 13 days for the earliest portrait's history.
+healthRoutes.get("/portraits", async (c) => {
+  const end = z.iso.date().safeParse(c.req.query("end") ?? localDate());
+  if (!end.success) return c.json({ error: "Expected YYYY-MM-DD" }, 400);
+  const rows = await c.env.DB.prepare(`
+    SELECT d.calendar_date AS date, t.score AS readiness, t.level, t.feedback_short,
+      t.recovery_time, COALESCE(b.most_recent, d.body_battery_most_recent) AS battery,
+      COALESCE(b.at_wake, d.body_battery_at_wake) AS wake, b.charged, b.drained,
+      s.sleep_time_seconds AS sleep, s.sleep_score_feedback AS quality,
+      s.deep_sleep_seconds AS deep, s.rem_sleep_seconds AS rem,
+      COALESCE(h.last_night, h.last_night_avg) AS hrv, h.status, h.baseline_low, h.baseline_upper,
+      d.resting_heart_rate AS resting, d.average_stress_level AS stress,
+      d.total_steps AS steps, d.daily_step_goal, d.total_kilocalories AS calories,
+      d.active_kilocalories, d.average_spo2, d.floors_ascended, d.intensity_minutes_goal,
+      d.moderate_intensity_minutes + d.vigorous_intensity_minutes AS intensity,
+      (SELECT ROUND(SUM(training_load)) FROM activity
+        WHERE start_time_local >= date(d.calendar_date, '-6 days')
+          AND start_time_local < date(d.calendar_date, '+1 day')) AS load
+    FROM daily_summary d
+    LEFT JOIN sleep s USING (calendar_date)
+    LEFT JOIN hrv h USING (calendar_date)
+    LEFT JOIN training_readiness t USING (calendar_date)
+    LEFT JOIN body_battery b USING (calendar_date)
+    WHERE d.calendar_date BETWEEN date(?1, '-26 days') AND ?1
+    ORDER BY d.calendar_date
+  `).bind(end.data).all();
   return c.json(rows.results);
 });
 
