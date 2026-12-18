@@ -1,3 +1,5 @@
+import { useLocation } from "preact-iso";
+import { reportRange } from "../lib/signals";
 import { useApi } from "../lib/hooks";
 import { useQueryState } from "../lib/useQueryState";
 import { round, formatDate, formatMinutes } from "../lib/format";
@@ -161,9 +163,10 @@ function NightDetail({ date }: { date: string }) {
 }
 
 export function Sleep() {
+  const range = reportRange(useLocation().query.date);
   const [expandedDate, setExpandedDate] = useQueryState("date", "");
-  const { data, loading } = useApi<SleepRow[]>("/health/sleep", { days: "30" });
-  const { data: consistency } = useApi<SleepTimeRow[]>("/health/sleep/consistency", { days: "30" });
+  const { data, loading } = useApi<SleepRow[]>("/health/sleep", range);
+  const { data: consistency } = useApi<SleepTimeRow[]>("/health/sleep/consistency", range);
 
   if (loading) return <div class="loading">Loading...</div>;
   if (!data?.length) return <div class="loading">No sleep data available</div>;
@@ -181,7 +184,7 @@ export function Sleep() {
           Hours <em>asleep</em>
         </h1>
         <div class="dateline">
-          <span>Last 30 days</span>
+          <span>{range.end ? "30 days through " + range.end : "Last 30 days"}</span>
           <span class="sep">/</span>
           <span class="accent">Click a row for night detail</span>
         </div>
@@ -189,7 +192,7 @@ export function Sleep() {
 
       <div class="cards">
         <MetricCard
-          label="Last Night"
+          label={range.end ? "Sleep duration" : "Last Night"}
           value={round(latest.sleep_hours)}
           unit="hrs"
           color="var(--color-sleep)"
@@ -250,7 +253,7 @@ export function Sleep() {
                   }
                   style="cursor:pointer"
                 >
-                  <td>{formatDate(d.calendar_date)}</td>
+                  <td><button class="text-button" aria-expanded={expandedDate === d.calendar_date}>{formatDate(d.calendar_date)}</button></td>
                   <td>{round(d.sleep_hours)}h</td>
                   <td>{formatMinutes(d.deep_min)}</td>
                   <td>{formatMinutes(d.light_min)}</td>

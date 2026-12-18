@@ -5,7 +5,7 @@ import { formatDate, formatDistanceKm, formatDuration, formatPace, kmToMiles, ro
 import { MetricCard } from "../components/MetricCard";
 import { ActivityDetail } from "../components/ActivityDetail";
 
-interface Activity {
+export interface Activity {
   id: number;
   name: string;
   type: string;
@@ -29,10 +29,12 @@ interface ActivityType {
 
 export function Activities() {
   const [typeFilter, setTypeFilter] = useQueryState("type", "");
-  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [end, setEnd] = useQueryState("end");
+  const [id] = useQueryState("id");
+  const [expandedId, setExpandedId] = useState<number | null>(Number(id) || null);
   const { data: types } = useApi<ActivityType[]>("/activities/types");
   const { data, loading } = useApi<Activity[]>("/activities", {
-    limit: "50",
+    limit: "50", end,
     ...(typeFilter ? { type: typeFilter } : {}),
   });
 
@@ -46,10 +48,11 @@ export function Activities() {
       <div class="page-header">
         <div class="eyebrow">Field Notes</div>
         <h1>
-          The <em>ledger</em>
+          Activities
         </h1>
         <div class="dateline" style="margin-top:1rem">
-          <select
+          {end && <button onClick={() => setEnd("")}>Through {end} ×</button>}
+          <select aria-label="Activity type"
             value={typeFilter}
             onChange={(e) => { setTypeFilter((e.target as HTMLSelectElement).value); setExpandedId(null); }}
           >
@@ -99,7 +102,7 @@ export function Activities() {
                     style="cursor:pointer"
                   >
                     <td>{formatDate(a.date?.slice(0, 10) ?? "")}</td>
-                    <td>{a.name}</td>
+                    <td><button class="text-button" aria-expanded={expandedId === a.id}>{a.name || a.type}</button></td>
                     <td><span class="badge badge-blue">{a.type}</span></td>
                     <td>{a.duration_min ? formatDuration(a.duration_min * 60) : "--"}</td>
                     <td>{a.distance_km ? formatDistanceKm(a.distance_km) : "--"}</td>

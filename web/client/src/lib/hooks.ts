@@ -9,12 +9,14 @@ export function useApi<T>(path: string, params?: Record<string, string>) {
   const key = path + JSON.stringify(params ?? {});
 
   useEffect(() => {
+    let active = true;
     setLoading(true);
     setError(null);
     api<T>(path, params)
-      .then(setData)
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+      .then(result => { if (active) setData(result); })
+      .catch((e) => { if (active) setError(e.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [key]);
 
   return { data, loading, error };

@@ -1,3 +1,5 @@
+import { useLocation } from "preact-iso";
+import { reportRange } from "../lib/signals";
 import { useApi } from "../lib/hooks";
 import { round, formatDate, formatDistanceMeters, formatDuration, metersToMiles } from "../lib/format";
 import { MetricCard } from "../components/MetricCard";
@@ -56,8 +58,8 @@ const PR_TYPE_LABELS: Record<number, { label: string; unit: string; format: (v: 
 
 function levelBadge(level?: string) {
   if (!level) return null;
-  const cls = level === "PRIME" || level === "PRODUCTIVE" ? "badge-green"
-    : level === "RECOVERY" || level === "MAINTAINING" ? "badge-yellow" : "badge-red";
+  const cls = level === "HIGH" || level === "PRIME" || level === "PRODUCTIVE" ? "badge-green"
+    : level === "MODERATE" || level === "RECOVERY" || level === "MAINTAINING" ? "badge-yellow" : "badge-red";
   return <span class={`badge ${cls}`}>{level}</span>;
 }
 
@@ -84,7 +86,8 @@ function FactorBar({ label, pct }: { label: string; pct: number }) {
 }
 
 export function Training() {
-  const { data, loading } = useApi<TrainingData>("/health/training", { days: "30" });
+  const range = reportRange(useLocation().query.date);
+  const { data, loading } = useApi<TrainingData>("/health/training", range);
   const { data: prs } = useApi<PersonalRecord[]>("/health/personal-records");
 
   if (loading) return <div class="loading">Loading...</div>;
@@ -100,10 +103,10 @@ export function Training() {
       <div class="page-header">
         <div class="eyebrow">Adaptation</div>
         <h1>
-          The <em>work</em>
+          Training
         </h1>
         <div class="dateline">
-          <span>Readiness, endurance, performance</span>
+          <span>{range.end ? "30 days through " + range.end : "Readiness, endurance, performance"}</span>
           {latestR?.feedback_short && (
             <>
               <span class="sep">/</span>

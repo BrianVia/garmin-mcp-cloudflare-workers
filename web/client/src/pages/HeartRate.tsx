@@ -1,3 +1,5 @@
+import { useLocation } from "preact-iso";
+import { reportRange } from "../lib/signals";
 import { useApi } from "../lib/hooks";
 import { useQueryState } from "../lib/useQueryState";
 import { round, formatDate } from "../lib/format";
@@ -151,8 +153,9 @@ function HrDayChart({ data, height = 120 }: { data: IntradayPoint[]; height?: nu
 }
 
 export function HeartRate() {
+  const range = reportRange(useLocation().query.date);
   const [selectedDate, setSelectedDate] = useQueryState("date", "");
-  const { data, loading } = useApi<HrRow[]>("/health/heart-rate", { days: "30" });
+  const { data, loading } = useApi<HrRow[]>("/health/heart-rate", range);
   const { data: detail } = useApi<HrDetail | null>(
     selectedDate ? `/health/heart-rate/${selectedDate}` : "/health/heart-rate",
     selectedDate ? undefined : { days: "0" }
@@ -171,7 +174,7 @@ export function HeartRate() {
           Heart <em>rate</em>
         </h1>
         <div class="dateline">
-          <span>Last 30 days</span>
+          <span>{range.end ? "30 days through " + range.end : "Last 30 days"}</span>
           <span class="sep">/</span>
           <span class="accent">Select a date for 24h detail</span>
         </div>
