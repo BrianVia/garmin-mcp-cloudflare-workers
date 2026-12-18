@@ -1,3 +1,4 @@
+import { Oura } from "./pages/Oura";
 import { LocationProvider, Router, Route } from "preact-iso";
 import { Nav } from "./components/Nav";
 import { Dashboard } from "./pages/Dashboard";
@@ -14,6 +15,7 @@ export function App() {
       <div class="app">
         <Nav />
         <Router>
+          <Route path="/oura" component={Oura} />
           <Route path="/" component={Dashboard} />
           <Route path="/sleep" component={Sleep} />
           <Route path="/activities" component={Activities} />

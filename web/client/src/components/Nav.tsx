@@ -1,39 +1,54 @@
 import { useLocation } from "preact-iso";
+import { useState } from "preact/hooks";
+import { Icon } from "./Icon";
 
 const links = [
-  { path: "/", label: "Overview" },
-  { path: "/sleep", label: "Sleep" },
-  { path: "/heart-rate", label: "Heart" },
-  { path: "/stress", label: "Stress" },
-  { path: "/activities", label: "Activities" },
-  { path: "/training", label: "Training" },
-  { path: "/trends", label: "Trends" },
-];
+  ["/", "Timeline"],
+  ["/activities", "Activities"],
+  ["/trends", "Trends"],
+  ["/training", "Training"],
+  ["/sleep", "Sleep"],
+  ["/heart-rate", "Heart"],
+  ["/stress", "Stress"],
+] as const;
 
 export function Nav() {
   const { path } = useLocation();
-
+  const [open, setOpen] = useState(false);
   return (
-    <header class="masthead">
-      <a href="/" class="brand" aria-label="givemydata home">
-        <span class="brand-mark">
-          give<span class="amp">my</span>data
-        </span>
-        <span class="brand-tag">
-          vital signals<span class="dot">·</span>daily
-        </span>
+    <header
+      class="masthead"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setOpen(false);
+      }}
+    >
+      <a href="/" class="brand" onClick={() => setOpen(false)}>
+        <img width="37" height="37" src="/favicon.svg" alt="" />
+        Time River
       </a>
-      <nav class="links">
-        {links.map((link) => (
-          <a
-            key={link.path}
-            href={link.path}
-            class={path === link.path ? "active" : ""}
-          >
-            {link.label}
+      <nav aria-label="Main" class={open ? "expanded" : ""}>
+        {links.map(([url, name]) => (
+          <a href={url} aria-current={path === url ? "page" : undefined} onClick={() => setOpen(false)}>
+            {name}
           </a>
         ))}
       </nav>
+      <span class="source">
+        <i />
+        Garmin
+      </span>
+      <a
+        class="compare"
+        href="/oura"
+        onClick={() => setOpen(false)}
+        aria-current={path === "/oura" ? "page" : undefined}
+      >
+        <Icon name="lock" size={14} />
+        Oura
+      </a>
+      <button class="toggle" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name={open ? "close" : "menu"} />
+      </button>
     </header>
   );
 }
