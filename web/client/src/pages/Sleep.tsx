@@ -1,5 +1,5 @@
 import { useApi } from "../lib/hooks";
-import { useQueryState } from "../lib/useQueryState";
+import { useQueryState, useWindow } from "../lib/useQueryState";
 import { round, formatDate, formatMinutes } from "../lib/format";
 import { MetricCard } from "../components/MetricCard";
 import { SleepBar } from "../components/SleepBar";
@@ -91,7 +91,7 @@ function seriesStats(points: Array<{ value: number }>) {
 }
 
 function fmtTime(ts: number): string {
-  return new Date(ts).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+  return new Date(ts).toLocaleTimeString("en-US", { timeZone:"UTC", hour: "numeric", minute: "2-digit", hour12: true });
 }
 
 function buildSleepMarkdown(data: SleepDetail & { date: string }): string {
@@ -141,7 +141,7 @@ function NightDetail({ date }: { date: string }) {
   const { data, loading } = useApi<SleepDetail>(`/health/sleep/${date}`);
 
   if (loading) return <div class="loading" style="padding:1.5rem">Loading night detail...</div>;
-  if (!data || !data.levels?.length) return <div class="loading" style="padding:1.5rem">No detailed data available</div>;
+  if (!data || !data.times || !data.levels?.length) return <div class="loading" style="padding:1.5rem">No detailed data available</div>;
 
   return (
     <div style="padding:1rem 1.25rem 1.25rem;border-top:1px solid var(--border)">
@@ -161,9 +161,11 @@ function NightDetail({ date }: { date: string }) {
 }
 
 export function Sleep() {
+  const { start, end, days } = useWindow();
+  const [, setDays] = useQueryState("days");
   const [expandedDate, setExpandedDate] = useQueryState("date", "");
-  const { data, loading } = useApi<SleepRow[]>("/health/sleep", { days: "30" });
-  const { data: consistency } = useApi<SleepTimeRow[]>("/health/sleep/consistency", { days: "30" });
+  const { data, loading } = useApi<SleepRow[]>("/health/sleep", { start, end });
+  const { data: consistency } = useApi<SleepTimeRow[]>("/health/sleep/consistency", { start, end });
 
   if (loading) return <div class="loading">Loading...</div>;
   if (!data?.length) return <div class="loading">No sleep data available</div>;
@@ -181,7 +183,10 @@ export function Sleep() {
           Hours <em>asleep</em>
         </h1>
         <div class="dateline">
-          <span>Last 30 days</span>
+          <select aria-label="Sleep range" value={days} onChange={e => setDays(e.currentTarget.value)}>
+            {[...new Set([7,14,30,90,days])].sort((a,b) => a-b).map(d => <option value={d}>{d} days</option>)}
+          </select>
+          <span>through {end}</span>
           <span class="sep">/</span>
           <span class="accent">Click a row for night detail</span>
         </div>
@@ -189,7 +194,7 @@ export function Sleep() {
 
       <div class="cards">
         <MetricCard
-          label="Last Night"
+          label={formatDate(latest.calendar_date)}
           value={round(latest.sleep_hours)}
           unit="hrs"
           color="var(--color-sleep)"
@@ -197,7 +202,7 @@ export function Sleep() {
           <SleepBar deep={latest.deep_min} light={latest.light_min} rem={latest.rem_min} awake={latest.awake_min} />
         </MetricCard>
 
-        <MetricCard label="30-Day Avg" value={round(avgHours)} unit="hrs" color="var(--color-sleep)">
+        <MetricCard label="Period Avg" value={round(avgHours)} unit="hrs" color="var(--color-sleep)">
           <Sparkline data={data.map((d) => d.sleep_hours).filter(Boolean) as number[]} color="var(--color-sleep)" />
         </MetricCard>
 
@@ -248,6 +253,14 @@ export function Sleep() {
                   onClick={() =>
                     setExpandedDate(expandedDate === d.calendar_date ? "" : d.calendar_date)
                   }
+                  tabIndex={0}
+                  aria-expanded={expandedDate === d.calendar_date}
+                  onKeyDown={e => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      e.currentTarget.click();
+                    }
+                  }}
                   style="cursor:pointer"
                 >
                   <td>{formatDate(d.calendar_date)}</td>

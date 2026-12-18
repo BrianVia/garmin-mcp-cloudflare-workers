@@ -38,7 +38,7 @@ import { InteractiveChart } from "./InteractiveChart";
 
 function formatTime(ts: number): string {
   const d = new Date(ts);
-  return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+  return d.toLocaleTimeString("en-US", { timeZone:"America/New_York", hour: "numeric", minute: "2-digit", hour12: true });
 }
 
 function TimeSeriesLine({

@@ -1,5 +1,5 @@
 import { useApi } from "../lib/hooks";
-import { useQueryState } from "../lib/useQueryState";
+import { useQueryState, useWindow } from "../lib/useQueryState";
 import { round, formatDate } from "../lib/format";
 import { MetricCard } from "../components/MetricCard";
 import { Sparkline } from "../components/Sparkline";
@@ -25,7 +25,7 @@ const ZONE_COLORS = ["#7b8fa1", "#5aa39b", "#7ea067", "#d4a757", "#d2554f"];
 const ZONE_BOUNDARIES = [97, 116, 136, 155, 175, 194]; // from hr_zones table
 
 function formatTime(ts: number): string {
-  return new Date(ts).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+  return new Date(ts).toLocaleTimeString("en-US", { timeZone:"America/New_York", hour: "numeric", minute: "2-digit", hour12: true });
 }
 
 function getZone(hr: number): number {
@@ -81,7 +81,7 @@ function HrDayChart({ data, height = 120 }: { data: IntradayPoint[]; height?: nu
   const avg = Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 
   const points = data.map((d, i) => ({
-    x: i / (data.length - 1),
+    x: i / Math.max(1, data.length - 1),
     value: d.value,
     label: `${formatTime(d.timestamp_gmt)} — Z${getZone(d.value) + 1}`,
   }));
@@ -151,8 +151,9 @@ function HrDayChart({ data, height = 120 }: { data: IntradayPoint[]; height?: nu
 }
 
 export function HeartRate() {
+  const { start, end, days } = useWindow();
   const [selectedDate, setSelectedDate] = useQueryState("date", "");
-  const { data, loading } = useApi<HrRow[]>("/health/heart-rate", { days: "30" });
+  const { data, loading } = useApi<HrRow[]>("/health/heart-rate", { start, end });
   const { data: detail } = useApi<HrDetail | null>(
     selectedDate ? `/health/heart-rate/${selectedDate}` : "/health/heart-rate",
     selectedDate ? undefined : { days: "0" }
@@ -171,7 +172,7 @@ export function HeartRate() {
           Heart <em>rate</em>
         </h1>
         <div class="dateline">
-          <span>Last 30 days</span>
+          <span>{days} days through {end}</span>
           <span class="sep">/</span>
           <span class="accent">Select a date for 24h detail</span>
         </div>

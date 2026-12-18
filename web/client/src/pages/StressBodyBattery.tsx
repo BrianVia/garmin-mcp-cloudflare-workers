@@ -1,5 +1,5 @@
 import { useApi } from "../lib/hooks";
-import { useQueryState } from "../lib/useQueryState";
+import { useQueryState, useWindow } from "../lib/useQueryState";
 import { round, formatDate } from "../lib/format";
 import { MetricCard } from "../components/MetricCard";
 import { Sparkline } from "../components/Sparkline";
@@ -44,7 +44,7 @@ interface DayDetail {
 }
 
 function formatTime(ts: number): string {
-  return new Date(ts).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+  return new Date(ts).toLocaleTimeString("en-US", { timeZone:"America/New_York", hour: "numeric", minute: "2-digit", hour12: true });
 }
 
 function IntradayChart({
@@ -63,7 +63,7 @@ function IntradayChart({
   const avg = Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 
   const points = data.map((d, i) => ({
-    x: i / (data.length - 1),
+    x: i / Math.max(1, data.length - 1),
     value: d.value,
     label: formatTime(d.timestamp_gmt),
   }));
@@ -204,9 +204,10 @@ function DayDrilldown({ date }: { date: string }) {
 }
 
 export function StressBodyBattery() {
+  const { start, end, days } = useWindow();
   const [selectedDate, setSelectedDate] = useQueryState("date", "");
-  const { data: stressData, loading: l1 } = useApi<StressRow[]>("/health/stress", { days: "30" });
-  const { data: batteryData, loading: l2 } = useApi<BatteryRow[]>("/health/body-battery", { days: "30" });
+  const { data: stressData, loading: l1 } = useApi<StressRow[]>("/health/stress", { start, end });
+  const { data: batteryData, loading: l2 } = useApi<BatteryRow[]>("/health/body-battery", { start, end });
 
   if (l1 || l2) return <div class="loading">Loading...</div>;
 
@@ -221,7 +222,7 @@ export function StressBodyBattery() {
           Stress &amp; <em>battery</em>
         </h1>
         <div class="dateline">
-          <span>Last 30 days</span>
+          <span>{days} days through {end}</span>
           <span class="sep">/</span>
           <span class="accent">Select a date for 24h detail</span>
         </div>

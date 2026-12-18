@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import { useApi } from "../lib/hooks";
-import { useQueryState } from "../lib/useQueryState";
+import { useQueryState, useWindow } from "../lib/useQueryState";
 import { formatDate, formatDistanceKm, formatDuration, formatPace, kmToMiles, round } from "../lib/format";
 import { MetricCard } from "../components/MetricCard";
 import { ActivityDetail } from "../components/ActivityDetail";
@@ -28,11 +28,13 @@ interface ActivityType {
 }
 
 export function Activities() {
+  const { end } = useWindow();
   const [typeFilter, setTypeFilter] = useQueryState("type", "");
-  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [id] = useQueryState("id");
+  const [expandedId, setExpandedId] = useState<number | null>(Number(id) || null);
   const { data: types } = useApi<ActivityType[]>("/activities/types");
   const { data, loading } = useApi<Activity[]>("/activities", {
-    limit: "50",
+    limit: "50", end,
     ...(typeFilter ? { type: typeFilter } : {}),
   });
 
@@ -46,10 +48,10 @@ export function Activities() {
       <div class="page-header">
         <div class="eyebrow">Field Notes</div>
         <h1>
-          The <em>ledger</em>
+          Activity log
         </h1>
         <div class="dateline" style="margin-top:1rem">
-          <select
+          <select aria-label="Activity type"
             value={typeFilter}
             onChange={(e) => { setTypeFilter((e.target as HTMLSelectElement).value); setExpandedId(null); }}
           >
@@ -96,6 +98,14 @@ export function Activities() {
                   <tr
                     key={a.id}
                     onClick={() => setExpandedId(expandedId === a.id ? null : a.id)}
+                    tabIndex={0}
+                    aria-expanded={expandedId === a.id}
+                    onKeyDown={e => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        e.currentTarget.click();
+                      }
+                    }}
                     style="cursor:pointer"
                   >
                     <td>{formatDate(a.date?.slice(0, 10) ?? "")}</td>

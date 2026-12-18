@@ -1,5 +1,5 @@
 import { useApi } from "../lib/hooks";
-import { useQueryState } from "../lib/useQueryState";
+import { useQueryState, useWindow } from "../lib/useQueryState";
 import { round, gramsToLbs } from "../lib/format";
 import { InteractiveChart } from "../components/InteractiveChart";
 
@@ -82,7 +82,7 @@ function TrendChart({ data, color, label, unit, height = 140 }: { data: Array<{ 
   const unitSuffix = unit ? ` ${unit}` : "";
 
   const points = data.map((d, i) => ({
-    x: i / (data.length - 1),
+    x: i / Math.max(1, data.length - 1),
     value: d.value,
     label: d.period,
   }));
@@ -103,16 +103,23 @@ function TrendChart({ data, color, label, unit, height = 140 }: { data: Array<{ 
 }
 
 export function Trends() {
+  const { start, end, days } = useWindow();
+  const [range, setRange] = useQueryState("days");
   const [metric, setMetric] = useQueryState("metric", "resting_hr");
   const [period, setPeriod] = useQueryState("period", "daily");
   const [compare, setCompare] = useQueryState("compare", "");
 
-  const { data, loading } = useApi<TrendData>(`/trends/${metric}`, { period });
+  const params = { period, end, start: range ? start : "" };
+  const { data, loading } = useApi<TrendData>(`/trends/${metric}`, params);
   const { data: compareData } = useApi<TrendData | null>(
     compare ? `/trends/${compare}` : "/trends/metrics",
-    compare ? { period } : undefined
+    compare ? params : undefined
   );
 
+  const { data: readings } = useApi<{calendar_date:string; baseline_low:number; baseline_upper:number; status:string}[]>(
+    "/health/hrv", {start:end,end}
+  );
+  const baseline = readings?.[0];
   const allMetrics = Object.entries(METRIC_GROUPS).flatMap(([_, metrics]) => Object.entries(metrics));
   const color = METRIC_COLORS[metric] ?? "var(--accent)";
   const compareColor = METRIC_COLORS[compare] ?? "var(--text-dim)";
@@ -138,11 +145,11 @@ export function Trends() {
       <div class="page-header">
         <div class="eyebrow">The Long View</div>
         <h1>
-          Over <em>time</em>
+          Trends
         </h1>
         <div class="dateline" style="margin-top:1rem">
           <select
-            value={metric}
+            aria-label="Metric" value={metric}
             onChange={(e) => setMetric((e.target as HTMLSelectElement).value)}
           >
             {Object.entries(METRIC_GROUPS).map(([group, metrics]) => (
@@ -153,8 +160,12 @@ export function Trends() {
               </optgroup>
             ))}
           </select>
+          <select aria-label="Trend range" value={range} onChange={e => setRange(e.currentTarget.value)}>
+            <option value="">All history</option>
+            {[...new Set([7,14,30,90,365,days])].sort((a,b) => a-b).map(d => <option value={d}>{d} days</option>)}
+          </select>
           <select
-            value={period}
+            aria-label="Interval" value={period}
             onChange={(e) => setPeriod((e.target as HTMLSelectElement).value)}
           >
             <option value="daily">Daily</option>
@@ -162,7 +173,7 @@ export function Trends() {
             <option value="month">Monthly</option>
           </select>
           <select
-            value={compare}
+            aria-label="Compare with" value={compare}
             onChange={(e) => setCompare((e.target as HTMLSelectElement).value)}
           >
             <option value="">Compare with…</option>
@@ -173,6 +184,9 @@ export function Trends() {
         </div>
       </div>
 
+      {metric === "hrv" && baseline && <p style="margin:12px 0;color:var(--mint)">
+        {baseline.status} · Baseline {baseline.baseline_low ?? "—"}–{baseline.baseline_upper ?? "—"} ms
+      </p>}
       {loading ? (
         <div class="loading">Loading...</div>
       ) : data?.data?.length ? (
