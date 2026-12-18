@@ -1,3 +1,4 @@
+import { dateKey, day, eastern, historySeries, hour, nights, reading } from "../client/src/lib/river";
 import { expect, test } from "bun:test";
 import { healthRoutes, localDate } from "../src/routes/health";
 import { d1, openDb } from "./helpers";
@@ -14,4 +15,32 @@ test("river keeps missing nights null and includes next-day stages across midnig
     sleep: [[Date.parse("2026-01-02T04:00Z"), 0, Date.parse("2026-01-02T05:00Z")]],
     stress: [[1, 0]],
   });
+});
+
+test("Eastern wall time and wake days survive daylight saving changes", () => {
+  expect(eastern("2026-07-04 09:30:00")).toBe(Date.parse("2026-07-04T13:30Z"));
+  expect(eastern("2026-12-18 09:30:00")).toBe(Date.parse("2026-12-18T14:30Z"));
+  expect(eastern("2026-03-09") - eastern("2026-03-08")).toBe(23 * hour);
+  expect(dateKey(Date.parse("2026-12-18T04:30Z"))).toBe("2026-12-17");
+});
+
+test("cursor stops at gaps and groups stages into nights", () => {
+  const levels = [
+    [0, 0, hour],
+    [hour, 2, 2 * hour],
+    [day, 1, day + hour],
+  ];
+  expect(reading(levels, hour, "sleep")).toBe("REM");
+  expect(reading(levels, 2 * hour, "sleep")).toBeUndefined();
+  expect(reading([[0, 73]], hour, "heart")).toBeUndefined();
+  expect(nights(levels)).toEqual([
+    { start: 0, end: 2 * hour },
+    { start: day, end: day + hour },
+  ]);
+});
+
+test("trailing load sums multiple workouts and excludes the eighth day", () => {
+  const activities = ["08", "08", "02", "01"].map((d) => ({ date: "2026-01-" + d, training_load: 2 }));
+  const { dates } = historySeries([{ date: "2026-01-08" }], activities, Date.parse("2026-01-09"));
+  expect(dates.get("2026-01-08")?.load).toBe(6);
 });
