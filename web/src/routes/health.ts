@@ -141,7 +141,8 @@ healthRoutes.get("/dashboard", async (c) => {
       FROM sleep WHERE calendar_date BETWEEN ?1 AND ?2 ORDER BY calendar_date`
     ).bind(start, end).all(),
     db.prepare(
-      `SELECT calendar_date, score, level, feedback_short, recovery_time
+      `SELECT calendar_date, score, level, feedback_short, recovery_time,
+        sleep_history_factor_percent, hrv_factor_percent, stress_history_factor_percent, acwr_factor_percent
       FROM training_readiness WHERE calendar_date BETWEEN ?1 AND ?2 ORDER BY calendar_date`
     ).bind(start, end).all(),
     db.prepare(

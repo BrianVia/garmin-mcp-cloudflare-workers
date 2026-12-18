@@ -18,3 +18,17 @@ test("historical overview and drills end on the chosen day across the DST bounda
   expect(await (await get("/daily?end=2026-03-09&days=14")).json()).toHaveLength(2);
   expect((await get("/dashboard?end=invalid")).status).toBe(400);
 });
+
+test("overview rings use Garmin factors for the selected day, including zero and missing readings", async () => {
+  const db = openDb();
+  db.exec(`INSERT INTO training_readiness(calendar_date, sleep_history_factor_percent,
+    hrv_factor_percent, stress_history_factor_percent, acwr_factor_percent)
+    VALUES ('2026-03-09', 0, 74, NULL, 65), ('2026-03-10', 90, 90, 90, 90)`);
+  const response = await healthRoutes.request("/dashboard?end=2026-03-09", {}, { DB: d1(db).db });
+  const { training } = await response.json();
+  expect(training).toHaveLength(1);
+  expect(training[0]).toMatchObject({
+    sleep_history_factor_percent: 0, hrv_factor_percent: 74,
+    stress_history_factor_percent: null, acwr_factor_percent: 65,
+  });
+});
