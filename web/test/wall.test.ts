@@ -18,3 +18,17 @@ test("wall aligns readings by wake date and includes the last earlier workout", 
     activities: [{ id: 3 }, { id: 2 }],
   });
 });
+
+test("stress detail and wall use daily summary when Garmin sends empty aggregate fields", async () => {
+  const db = openDb();
+  db.exec(`
+    INSERT INTO daily_summary(calendar_date, body_battery_charged, body_battery_drained, average_stress_level)
+      VALUES ('2026-12-18', 55, 20, 17);
+    INSERT INTO body_battery(calendar_date, drained) VALUES ('2026-12-18', 0);
+    INSERT INTO stress(calendar_date) VALUES ('2026-12-18');
+  `);
+  const get = async (metric: string) => (await healthRoutes.request("/" + metric +
+    "?start=2026-12-18&end=2026-12-18", {}, { DB: d1(db).db })).json();
+  expect(await get("body-battery")).toMatchObject([{ charged: 55, drained: 0 }]);
+  expect(await get("stress")).toMatchObject([{ avg_stress: 17 }]);
+});

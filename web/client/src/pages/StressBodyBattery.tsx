@@ -238,11 +238,11 @@ export function StressBodyBattery() {
         </MetricCard>
 
         <MetricCard label="Body Battery High" value={latestBattery?.highest ?? "--"} color="var(--color-battery)"
-          sub={latestBattery ? `Wake: ${latestBattery.at_wake}` : ""}>
+          sub={latestBattery?.at_wake != null ? `Wake: ${latestBattery.at_wake}` : ""}>
           <Sparkline data={batteryData?.map((d) => d.highest).filter(Boolean) as number[] ?? []} color="var(--color-battery)" />
         </MetricCard>
 
-        <MetricCard label="Charge / Drain" value={latestBattery ? `+${latestBattery.charged}/-${latestBattery.drained}` : "--"}
+        <MetricCard label="Charge / Drain" value={latestBattery?.charged != null && latestBattery.drained != null ? `+${latestBattery.charged}/-${latestBattery.drained}` : "--"}
           color="var(--color-battery)">
           <Sparkline data={batteryData?.map((d) => d.charged).filter(Boolean) as number[] ?? []} color="var(--color-battery)" />
         </MetricCard>
@@ -298,8 +298,8 @@ export function StressBodyBattery() {
                   <td>{b?.highest ?? "--"}</td>
                   <td>{b?.lowest ?? "--"}</td>
                   <td>{b?.at_wake ?? "--"}</td>
-                  <td style="color:#22c55e">{b?.charged ? `+${b.charged}` : "--"}</td>
-                  <td style="color:#ef4444">{b?.drained ? `-${b.drained}` : "--"}</td>
+                  <td style="color:#22c55e">{b?.charged != null ? `+${b.charged}` : "--"}</td>
+                  <td style="color:#ef4444">{b?.drained != null ? `-${b.drained}` : "--"}</td>
                 </tr>
               );
             })}

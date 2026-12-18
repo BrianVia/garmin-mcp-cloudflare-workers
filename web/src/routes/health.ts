@@ -405,8 +405,10 @@ healthRoutes.get("/heart-rate", async (c) => {
 healthRoutes.get("/stress", async (c) => {
   const { start, end } = defaultRange(c);
   const rows = await c.env.DB.prepare(
-    `SELECT calendar_date, avg_stress, max_stress, stress_qualifier
-    FROM stress WHERE calendar_date BETWEEN ?1 AND ?2 ORDER BY calendar_date`
+    `SELECT calendar_date, COALESCE(s.avg_stress, d.average_stress_level) AS avg_stress,
+      COALESCE(s.max_stress, d.max_stress_level) AS max_stress,
+      COALESCE(s.stress_qualifier, d.stress_qualifier) AS stress_qualifier
+    FROM stress s LEFT JOIN daily_summary d USING(calendar_date) WHERE calendar_date BETWEEN ?1 AND ?2 ORDER BY calendar_date`
   )
     .bind(start, end)
     .all();
@@ -417,8 +419,15 @@ healthRoutes.get("/stress", async (c) => {
 healthRoutes.get("/body-battery", async (c) => {
   const { start, end } = defaultRange(c);
   const rows = await c.env.DB.prepare(
-    `SELECT calendar_date, charged, drained, highest, lowest, most_recent, at_wake, during_sleep
-    FROM body_battery WHERE calendar_date BETWEEN ?1 AND ?2 ORDER BY calendar_date`
+    `SELECT calendar_date,
+      COALESCE(b.charged, d.body_battery_charged) AS charged,
+      COALESCE(b.drained, d.body_battery_drained) AS drained,
+      COALESCE(b.highest, d.body_battery_highest) AS highest,
+      COALESCE(b.lowest, d.body_battery_lowest) AS lowest,
+      COALESCE(b.most_recent, d.body_battery_most_recent) AS most_recent,
+      COALESCE(b.at_wake, d.body_battery_at_wake) AS at_wake,
+      COALESCE(b.during_sleep, d.body_battery_during_sleep) AS during_sleep
+    FROM body_battery b LEFT JOIN daily_summary d USING(calendar_date) WHERE calendar_date BETWEEN ?1 AND ?2 ORDER BY calendar_date`
   )
     .bind(start, end)
     .all();
