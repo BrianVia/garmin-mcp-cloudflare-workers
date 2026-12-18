@@ -1,3 +1,4 @@
+import { Space } from "./components/Space";
 import { LocationProvider, Router, Route } from "preact-iso";
 import { Nav } from "./components/Nav";
 import { Dashboard } from "./pages/Dashboard";
@@ -12,6 +13,7 @@ export function App() {
   return (
     <LocationProvider>
       <div class="app">
+        <Space />
         <Nav />
         <Router>
           <Route path="/" component={Dashboard} />

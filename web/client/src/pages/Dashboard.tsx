@@ -46,6 +46,10 @@ interface TrainingRow {
   level: string;
   feedback_short: string;
   recovery_time: number;
+  sleep_history_factor_percent: number | null;
+  hrv_factor_percent: number | null;
+  stress_history_factor_percent: number | null;
+  acwr_factor_percent: number | null;
 }
 
 interface HrvRow {
@@ -101,16 +105,13 @@ function StressBar({ low, med, high }: { low: number; med: number; high: number 
 function ProgressArc({ value, goal, color }: { value: number; goal: number; color: string }) {
   const pct = Math.min((value / goal) * 100, 100);
   const r = 22;
-  const circ = 2 * Math.PI * r;
-  const offset = circ - (pct / 100) * circ;
   return (
     <svg width="56" height="56" style="margin-top:0.5rem" viewBox="0 0 56 56">
       <circle cx="28" cy="28" r={r} fill="none" stroke="var(--border-strong)" stroke-width="3" />
       <circle
         cx="28" cy="28" r={r} fill="none" stroke={color} stroke-width="3"
-        stroke-dasharray={circ} stroke-dashoffset={offset}
+        class="charge" pathLength="100" stroke-dasharray="100" stroke-dashoffset={100 - pct}
         stroke-linecap="round" transform="rotate(-90 28 28)"
-        style="transition:stroke-dashoffset 0.8s cubic-bezier(0.2,0.7,0.2,1)"
       />
       <text x="28" y="28" text-anchor="middle" dominant-baseline="central"
         fill="var(--text-bright)" font-size="12" font-family="var(--font)" font-weight="700"
@@ -149,6 +150,7 @@ export function Dashboard() {
   const intensityMin = (latest?.moderate_intensity_minutes || 0) + (latest?.vigorous_intensity_minutes || 0);
   const intensityGoal = latest?.intensity_minutes_goal || 150;
   const load = dash?.load ?? [];
+  const history = dash?.daily.slice().reverse() ?? [];
   const maxLoad = Math.max(1, ...load.map((d) => d.load));
   const pick = (day: string) => {
     setExpandedId(null);
@@ -173,52 +175,48 @@ export function Dashboard() {
 
       {error && <p role="alert">Garmin unavailable. Try again later.</p>}
       {!loading && !error && !latest && <p role="status">No Garmin daily summary for this date.</p>}
-      <section class="instruments" aria-label="Daily signals" aria-busy={loading}>
-        <div class="panel recovery">
-          <a href={`/training?end=${date}`} class="readiness">
-            <Readiness score={training?.score} level={training?.level} />
-            <div class="feedback">
-              {training?.feedback_short?.replaceAll("_", " ").toLowerCase() || "Training readiness"}
-              {training?.recovery_time != null && <span>Recovery {Math.round(training.recovery_time)}h</span>}
-            </div>
-          </a>
-          <a class="battery" href={`/stress?date=${date}&end=${date}`}>
-            <div class="row-between"><span>Body Battery</span><strong>{energy ?? "—"}</strong></div>
-            <div class="meter"><div style={{ width: `${energy ?? 0}%` }} /></div>
-            <div class="row-between">
-              <span>Wake {battery?.at_wake ?? latest?.body_battery_at_wake ?? "—"} · High {battery?.highest ?? latest?.body_battery_highest ?? "—"}</span>
-              {battery && <span>+{battery.charged} / −{battery.drained}</span>}
-            </div>
-          </a>
-        </div>
-        <MetricCard label="Sleep" color="var(--color-sleep)" href={`/sleep?date=${date}&end=${date}`}
+      <section class="instruments" aria-label="Daily signals" aria-busy={loading}
+        style={{ "--pulse": latest?.resting_heart_rate ? `${60 / latest.resting_heart_rate}s` : "3s" }}>
+        <a href={`/training?end=${date}`} class="readiness">
+          <Readiness score={training?.score} level={training?.level} rings={[
+            { label: "Body Battery", color: "var(--teal)", percent: energy },
+            { label: "Sleep history", color: "var(--color-sleep)", percent: training?.sleep_history_factor_percent },
+            { label: "HRV factor", color: "var(--color-hrv)", percent: training?.hrv_factor_percent },
+            { label: "Stress history", color: "var(--amber)", percent: training?.stress_history_factor_percent },
+            { label: "Load factor", color: "var(--slate)", percent: training?.acwr_factor_percent },
+          ]} />
+          <div class="feedback">
+            {training?.feedback_short?.replaceAll("_", " ").toLowerCase() || "Training readiness"}
+            {training?.recovery_time != null && <span>Recovery {Math.round(training.recovery_time)}h</span>}
+          </div>
+        </a>
+        <MetricCard label="Sleep" icon="sleep" color="var(--color-sleep)" href={`/sleep?date=${date}&end=${date}`}
           value={sleep?.sleep_hours == null ? "—" : formatMinutes(Math.round(sleep.sleep_hours * 60))}
           sub={sleep ? `Deep ${sleep.deep_min ?? "—"}m · REM ${sleep.rem_min ?? "—"}m` : "No sleep data"}>
           {sleep && <SleepBar deep={sleep.deep_min} light={sleep.light_min} rem={sleep.rem_min} awake={sleep.awake_min} />}
         </MetricCard>
-        <MetricCard label="Overnight HRV" color="var(--color-hrv)" href="/trends?metric=hrv"
+        <MetricCard label="Overnight HRV" icon="hrv" color="var(--color-hrv)" href="/trends?metric=hrv"
           value={hrv?.last_night ?? "—"} unit="ms"
           sub={hrv ? `${hrv.status?.toLowerCase() ?? ""} · baseline ${hrv.baseline_low ?? "—"}–${hrv.baseline_upper ?? "—"}` : "No overnight data"}>
           <Sparkline data={dash?.hrv.map((h) => h.last_night).filter(Number.isFinite) ?? []} color="var(--color-hrv)" />
         </MetricCard>
-        <MetricCard label="Resting HR" color="var(--color-hr)" href={`/heart-rate?date=${date}&end=${date}`}
+        <MetricCard label="Resting HR" icon="heart" color="var(--color-hr)" href={`/heart-rate?date=${date}&end=${date}`}
           value={latest?.resting_heart_rate ?? "—"} unit="bpm"
           sub={sleep?.average_hr_sleep ? `Sleep average ${Math.round(sleep.average_hr_sleep)} bpm` : "Daily resting rate"}>
           <Sparkline data={dash?.daily.map((d) => d.resting_heart_rate).filter(Number.isFinite) ?? []} color="var(--color-hr)" />
         </MetricCard>
-        <MetricCard label="Stress" color="var(--amber)" href={`/stress?date=${date}&end=${date}`}
+        <MetricCard label="Body Battery" icon="battery" color="var(--teal)" href={`/stress?date=${date}&end=${date}`}
+          value={energy ?? "—"} sub={`Wake ${battery?.at_wake ?? latest?.body_battery_at_wake ?? "—"} · High ${battery?.highest ?? latest?.body_battery_highest ?? "—"}`}>
+          <div class="meter"><div style={{ width: `${energy ?? 0}%` }} /></div>
+          {battery && <div class="sub">+{battery.charged} / −{battery.drained}</div>}
+        </MetricCard>
+        <MetricCard label="Stress" icon="stress" color="var(--amber)" href={`/stress?date=${date}&end=${date}`}
           value={latest?.average_stress_level ?? "—"} sub="Daily average">
           <Sparkline data={dash?.daily.map((d) => d.average_stress_level).filter(Number.isFinite) ?? []} color="var(--amber)" />
           {latest && <StressBar low={latest.low_stress_seconds} med={latest.medium_stress_seconds} high={latest.high_stress_seconds} />}
         </MetricCard>
-      </section>
-
-      <div class="activity-strip">
-        <a class="panel" href={`/activities?end=${date}`}>
-          <div>
-            <div class="label">Training load · 7d</div>
-            <strong>{load.length ? load.reduce((sum, d) => sum + d.load, 0) : "—"}</strong>
-          </div>
+        <MetricCard label="Training load" icon="training" color="var(--slate)" href={`/activities?end=${date}`}
+          value={load.length ? load.reduce((sum, d) => sum + d.load, 0) : "—"} sub="Last 7 days">
           <div class="load-bars">
             {Array.from({ length: 7 }, (_, i) => {
               const day = shift(date, i - 6);
@@ -226,7 +224,27 @@ export function Dashboard() {
               return <span key={day} title={`${formatDate(day)} · ${value ?? "—"}`} style={{ height: `${(value ?? 0) / maxLoad * 100}%` }} />;
             })}
           </div>
-        </a>
+        </MetricCard>
+      </section>
+      {latest && (
+        <div class="telemetry">
+          <span class="eyebrow">Telemetry</span>
+          <section aria-label="Daily telemetry">
+            <div style={{ "--duration": `${history.length * 18}s` }}>
+              {[...history, ...history].map((day, i) => (
+                <span key={i} aria-hidden={i >= history.length}>
+                  <b>{formatDate(day.calendar_date)}</b>
+                  Steps <strong>{day.total_steps?.toLocaleString() ?? "—"}</strong>
+                  SpO₂ <strong>{round(day.average_spo2)}%</strong>
+                  Energy <strong>{day.total_kilocalories?.toLocaleString() ?? "—"} kcal</strong>
+                  Floors <strong>{day.floors_ascended ?? "—"}</strong>
+                </span>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+      <div class="activity-strip">
         <a class="panel" href={last ? `/activities?id=${last.id}&end=${date}` : "/activities"}>
           <div>
             <div class="label">Last activity {last && `· ${formatDate(last.date.slice(0, 10))}`}</div>
@@ -234,8 +252,8 @@ export function Dashboard() {
           </div>
           {last && <p>{formatMinutes(last.duration_min)} · {formatDistanceKm(last.distance_km)}</p>}
         </a>
+        <Oura date={date} sleep={sleep?.sleep_hours} hrv={hrv?.last_night} resting={latest?.resting_heart_rate} />
       </div>
-      <Oura date={date} sleep={sleep?.sleep_hours} hrv={hrv?.last_night} resting={latest?.resting_heart_rate} />
 
       <div class="section-rule">
         <h2>Daily totals</h2>

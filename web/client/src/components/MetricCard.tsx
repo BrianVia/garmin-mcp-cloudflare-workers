@@ -1,7 +1,10 @@
+import { Count } from "./Count";
+import { Glyph, type GlyphName } from "./Glyph";
 import type { ComponentChildren } from "preact";
 
 interface Props {
   label: string;
+  icon?: GlyphName;
   value: string | number;
   unit?: string;
   sub?: string;
@@ -10,15 +13,15 @@ interface Props {
   children?: ComponentChildren;
 }
 
-export function MetricCard({ label, value, unit, sub, color, href, children }: Props) {
+export function MetricCard({ label, icon, value, unit, sub, color, href, children }: Props) {
   const inner = (
     <>
       <div class="label">
-        <span style={color ? `width:6px;height:6px;background:${color};display:inline-block;border-radius:50%` : undefined} />
+        {icon ? <Glyph name={icon} /> : <span />}
         {label}
       </div>
       <div class="value" style={color ? { color } : undefined}>
-        {value}
+        {typeof value === "number" ? <Count value={value} /> : value}
         {unit && <span class="unit">{unit}</span>}
       </div>
       {sub && <div class="sub">{sub}</div>}

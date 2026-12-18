@@ -136,31 +136,15 @@ export function InteractiveChart({ series, height = 100, showFill = true, childr
         {hoverX != null && (
           <line
             x1={hoverX} y1={0} x2={hoverX} y2={height}
-            stroke="var(--text-dim)" stroke-width="1" opacity="0.4"
+            class="cursor" stroke="var(--teal)" stroke-width="1.5"
             vector-effect="non-scaling-stroke"
-            stroke-dasharray="4,4"
           />
         )}
       </svg>
 
       {/* Tooltip */}
       {hoverIdx != null && series[0]?.points[hoverIdx] && (
-        <div
-          style={{
-            position: "absolute",
-            top: "4px",
-            right: "8px",
-            background: "var(--bg-elevated)",
-            border: "1px solid var(--border-strong)",
-            borderRadius: "10px",
-            padding: "0.5rem 0.75rem",
-            fontSize: "0.75rem",
-            fontFamily: "var(--font-mono)",
-            pointerEvents: "none",
-            zIndex: 10,
-            minWidth: "100px",
-          }}
-        >
+        <div class="readout" style={point.x > .5 ? { left: 8 } : { right: 8 }}>
           {series[0]!.points[hoverIdx]!.label && (
             <div style="color:var(--text-dim);font-size:0.65rem;margin-bottom:0.25rem;font-family:var(--font)">
               {series[0]!.points[hoverIdx]!.label}

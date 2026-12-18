@@ -1,3 +1,4 @@
+import "@fontsource-variable/oxanium";
 import { render } from "preact";
 import { App } from "./App";
 import "./style.css";
