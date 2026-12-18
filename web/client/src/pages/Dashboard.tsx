@@ -1,482 +1,207 @@
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { useApi } from "../lib/hooks";
-import { round, formatDate, formatDistanceKm } from "../lib/format";
-import { MetricCard } from "../components/MetricCard";
-import { Sparkline } from "../components/Sparkline";
-import { SleepBar } from "../components/SleepBar";
+import { useQueryState } from "../lib/useQueryState";
+import { formatDate, formatDistanceKm, formatMinutes } from "../lib/format";
 import { ActivityDetail } from "../components/ActivityDetail";
+import { Sparkline } from "../components/Sparkline";
+import { Icon } from "../components/Icon";
+import { Bloom, Mini } from "../components/Bloom";
+import type { Day } from "../lib/bloom";
+import type { ComponentChildren } from "preact";
 
-interface DailyRow {
-  calendar_date: string;
-  total_steps: number;
-  daily_step_goal: number;
-  resting_heart_rate: number;
-  average_stress_level: number;
-  body_battery_highest: number;
-  body_battery_lowest: number;
-  body_battery_charged: number;
-  body_battery_drained: number;
-  body_battery_at_wake: number;
-  average_spo2: number;
-  floors_ascended: number;
-  total_kilocalories: number;
-  active_kilocalories: number;
-  moderate_intensity_minutes: number;
-  vigorous_intensity_minutes: number;
-  intensity_minutes_goal: number;
-  low_stress_seconds: number;
-  medium_stress_seconds: number;
-  high_stress_seconds: number;
+const metrics = {
+  battery: ["Body battery", "", "#8bdfd2", "/stress", "Your last recorded charge. A higher charge makes the portrait brighter."],
+  sleep: ["Sleep", "", "#b9a2ff", "/sleep", "Sleep duration on the wake date. Deep sleep, REM and Garmin’s sleep feedback shape the color and calm of the bloom."],
+  hrv: ["Overnight HRV", "ms", "#98c4ff", "/trends?metric=hrv", "Higher overnight heart rate variability adds folds and more fluid movement."],
+  resting: ["Resting HR", "bpm", "#ff94ad", "/heart-rate", "The center pulses at your resting heart rate for this day."],
+  stress: ["Stress", "", "#ffbf8d", "/stress", "Higher average stress creates more turbulence around the edges."],
+  load: ["Training load", "", "#e7aaf6", "/activities", "Total activity load recorded over the seven days ending on this date."],
+  readiness: ["Training readiness", "/ 100", "#e9cdff", "/training", "Garmin’s training readiness score and recovery feedback for the selected day."],
+} as const;
+type Metric = keyof typeof metrics;
+const readings = Object.keys(metrics).slice(0, 6) as Exclude<Metric, "readiness">[];
+type Activity = { id: number; name: string; type: string; date: string; duration_min: number; distance_km: number };
+type Age = { fitness_age: { fitness_age: number; chronological_age: number } | null };
+
+export const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+export function shift(date: string, count: number) {
+  return new Date(Date.parse(date) + count * 86400000).toISOString().slice(0, 10);
+}
+export const validDay = (date: string) => /^\d{4}-\d\d-\d\d$/.test(date) && Number.isFinite(Date.parse(date)) && shift(date, 0) === date && date <= today();
+const words = (s?: string | null) => s?.replaceAll("_", " ").toLowerCase().replace(/^./, c => c.toUpperCase());
+export const duration = (seconds: number | null) => seconds == null ? "—" : formatMinutes(Math.round(seconds / 60));
+const value = (key: Metric, n: number | null) => key === "sleep" ? duration(n) : n == null ? "—" : Math.round(n);
+
+export function DateControl({ date, change }: { date: string; change: (day: string) => void }) {
+  const now = today();
+  return <div class="when">
+    <button aria-label="Previous day" onClick={() => change(shift(date, -1))}><Icon name="prev" size={16} /></button>
+    <label><Icon name="calendar" size={16} />
+      {date === now ? "Today, " + formatDate(date) : new Date(date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+      <input type="date" aria-label="Portrait date" value={date} max={now} onClick={e => { if (e.isTrusted) e.currentTarget.showPicker?.(); }} onChange={e => { if (validDay(e.currentTarget.value)) change(e.currentTarget.value); }} />
+    </label>
+    <button disabled={date === now} aria-label="Next day" onClick={() => change(shift(date, 1))}><Icon name="next" size={16} /></button>
+    {date !== now && <button onClick={() => change(now)}>Today</button>}
+  </div>;
 }
 
-interface SleepRow {
-  calendar_date: string;
-  sleep_hours: number;
-  deep_min: number;
-  light_min: number;
-  rem_min: number;
-  awake_min: number;
-  average_hr_sleep: number;
+function Sheet({ close, children, title }: { close: () => void; children: ComponentChildren; title: string }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return <dialog ref={dialog} aria-label={title} onCancel={close} onClick={e => { if (e.target === e.currentTarget) close(); }}>
+    <section>
+      <button class="close" aria-label="Close" onClick={close}><Icon name="close" /></button>
+      <h2>{title}</h2>
+      {children}
+    </section>
+  </dialog>;
 }
 
-interface TrainingRow {
-  calendar_date: string;
-  score: number;
-  level: string;
-  feedback_short: string;
-  recovery_time: number;
-}
-
-interface HrvRow {
-  calendar_date: string;
-  weekly_avg: number;
-  last_night: number;
-  status: string;
-  baseline_low: number;
-  baseline_upper: number;
-}
-
-interface BatteryRow {
-  calendar_date: string;
-  charged: number;
-  drained: number;
-  highest: number;
-  lowest: number;
-  most_recent: number;
-  at_wake: number;
-}
-
-interface Activity {
-  id: number;
-  name: string;
-  type: string;
-  date: string;
-  duration_min: number;
-  distance_km: number;
-  avg_hr: number;
-}
-
-interface DashboardData {
-  daily: DailyRow[];
-  sleep: SleepRow[];
-  training: TrainingRow[];
-  hrv: HrvRow[];
-  fitness_age: { chronological_age: number; fitness_age: number } | null;
-  body_battery: BatteryRow[];
-}
-
-function StressBar({ low, med, high }: { low: number; med: number; high: number }) {
-  const total = low + med + high;
-  if (!total) return null;
-  const pct = (v: number) => `${((v / total) * 100).toFixed(0)}%`;
-  return (
-    <div style="display:flex;height:6px;border-radius:2px;overflow:hidden;gap:1px;margin-top:0.5rem;background:var(--ink-raised)">
-      <div style={`width:${pct(low)};background:var(--moss)`} title={`Low: ${Math.round(low / 60)}m`} />
-      <div style={`width:${pct(med)};background:var(--ochre)`} title={`Med: ${Math.round(med / 60)}m`} />
-      <div style={`width:${pct(high)};background:var(--crimson)`} title={`High: ${Math.round(high / 60)}m`} />
-    </div>
-  );
-}
-
-function ProgressArc({ value, goal, color }: { value: number; goal: number; color: string }) {
-  const pct = Math.min((value / goal) * 100, 100);
-  const r = 22;
-  const circ = 2 * Math.PI * r;
-  const offset = circ - (pct / 100) * circ;
-  return (
-    <svg width="56" height="56" style="margin-top:0.5rem" viewBox="0 0 56 56">
-      <circle cx="28" cy="28" r={r} fill="none" stroke="var(--rule-2)" stroke-width="3" />
-      <circle
-        cx="28" cy="28" r={r} fill="none" stroke={color} stroke-width="3"
-        stroke-dasharray={circ} stroke-dashoffset={offset}
-        stroke-linecap="round" transform="rotate(-90 28 28)"
-        style="transition:stroke-dashoffset 0.8s cubic-bezier(0.2,0.7,0.2,1)"
-      />
-      <text x="28" y="28" text-anchor="middle" dominant-baseline="central"
-        fill="var(--fg-1)" font-size="12" font-family="var(--font-sans)" font-weight="700"
-        letter-spacing="-0.02em">
-        {Math.round(pct)}%
-      </text>
-    </svg>
-  );
-}
-
-function ReadinessRing({ score, color }: { score: number | null; color: string }) {
-  const r = 112;
-  const circ = 2 * Math.PI * r;
-  const pct = score != null ? Math.min(Math.max(score, 0), 100) / 100 : 0;
-  const offset = circ - pct * circ;
-  const gradId = "readiness-ring-grad";
-  return (
-    <div class="readiness-ring">
-      <svg viewBox="0 0 260 260">
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color={color} stop-opacity="0.85" />
-            <stop offset="100%" stop-color={color} stop-opacity="1" />
-          </linearGradient>
-        </defs>
-        <circle class="ring-track" cx="130" cy="130" r={r} fill="none" stroke-width="8" />
-        <circle
-          class="ring-fill"
-          cx="130" cy="130" r={r} fill="none"
-          stroke={`url(#${gradId})`} stroke-width="8"
-          stroke-dasharray={circ}
-          stroke-dashoffset={offset}
-          style={`color:${color}`}
-        />
-      </svg>
-      <div class="ring-inner">
-        <div class="ring-label">Readiness</div>
-        <div class="ring-num">{score ?? "—"}</div>
-        <div class="ring-sub">out of 100</div>
-      </div>
-    </div>
-  );
-}
-
-function levelBadge(level?: string) {
-  if (!level) return null;
-  const cls = level === "PRIME" || level === "PRODUCTIVE" ? "badge-green"
-    : level === "RECOVERY" || level === "MAINTAINING" ? "badge-yellow" : "badge-red";
-  return <span class={`badge ${cls}`}>{level}</span>;
-}
-
-function hrvStatusBadge(status?: string) {
-  if (!status) return null;
-  const cls = status === "BALANCED" ? "badge-green"
-    : status === "LOW" || status === "UNBALANCED" ? "badge-red" : "badge-yellow";
-  return <span class={`badge ${cls}`}>{status}</span>;
-}
-
-function scoreTone(score: number | undefined): string {
-  if (score == null) return "teal";
-  if (score >= 75) return "teal";
-  if (score >= 50) return "mint";
-  if (score >= 25) return "amber";
-  return "coral";
-}
-
-function toneColor(tone: string): string {
-  return `var(--${tone})`;
-}
-
-function readinessPhrase(level?: string): { text: string; em: string } {
-  if (!level) return { text: "Signals steady —", em: "day unfolding." };
-  const map: Record<string, { text: string; em: string }> = {
-    PRIME: { text: "Every system green —", em: "chase something hard." },
-    PRODUCTIVE: { text: "Well-rested and sharp —", em: "do the work." },
-    MAINTAINING: { text: "Holding the line —", em: "stay the course." },
-    RECOVERY: { text: "Recovery in progress —", em: "move gently." },
-    LOW: { text: "Reserves are thin —", em: "take it easy." },
-    POOR: { text: "Strain accumulated —", em: "rest is the training." },
+function MetricDetail({ days, metric }: { days: Day[]; metric: Metric }) {
+  const day = days.at(-1)!;
+  const [focus, setFocus] = useState<number>();
+  const [, unit, color, href, explanation] = metrics[metric];
+  const row = days[focus ?? -1] ?? day;
+  const numbers = days.map(d => d[metric]).filter(n => n != null);
+  const max = Math.max(...numbers);
+  const low = Math.min(...numbers);
+  const stats = {
+    battery: [["Wake", day.wake], ["Charged", day.charged], ["Drained", day.drained]],
+    sleep: [["Deep", duration(day.deep)], ["REM", duration(day.rem)]],
+    hrv: [["Status", words(day.status)], ["Baseline", day.baseline_low != null && day.baseline_upper != null ? day.baseline_low + "–" + day.baseline_upper + " ms" : "—"]],
+    readiness: [["Level", words(day.level)], ["Feedback", words(day.feedback_short)], ["Recovery", day.recovery_time != null ? day.recovery_time + " h" : "—"]],
   };
-  return map[level] ?? { text: "Reading the signals —", em: "see below." };
+  return <div class="metric-detail" style={{ "--signal": color }}>
+    <p>{explanation}</p>
+    <div class="focus-value" aria-live="polite">{value(metric, row[metric])} <small>{unit} · {formatDate(row.date)}</small></div>
+    <div class="bars" onPointerLeave={() => setFocus(undefined)}>
+      {days.map((d, i) => {
+        const n = d[metric];
+        return <button key={d.date} aria-label={formatDate(d.date) + " " + value(metric, n) + " " + unit}
+          onFocus={() => setFocus(i)} onBlur={() => setFocus(undefined)} onPointerEnter={() => setFocus(i)} onClick={() => setFocus(i)}
+          aria-pressed={row === d}>
+          <i style={{ height: n == null ? "0%" : 12 + 85 * (n - low) / (max - low || 1) + "%" }} />
+        </button>;
+      })}
+    </div>
+    <div class="axis"><span>{formatDate(days[0]!.date)}</span><span>{numbers.length ? value(metric, low) + " – " + value(metric, max) : "No readings"}</span><span>{formatDate(day.date)}</span></div>
+    {metric in stats && <dl>{stats[metric as keyof typeof stats].map(([label, n]) => <div><dt>{label}</dt><dd>{n ?? "—"}</dd></div>)}</dl>}
+    <a class="action" href={href + (href.includes("?") ? "&" : "?") + "date=" + day.date}>Explore {metric === "load" ? "activities" : metrics[metric][0].toLowerCase()} <Icon name="arrow" /></a>
+  </div>;
+}
+
+function Gallery({ days, date, change }: { days: Day[]; date: string; change: (date: string) => void }) {
+  const current = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const button = current.current;
+    if (!button) return;
+    const rail = button.parentElement!;
+    rail.scrollLeft += button.getBoundingClientRect().left - rail.getBoundingClientRect().left
+      - (rail.clientWidth - button.offsetWidth) / 2;
+  }, [date]);
+  return <div class="gallery" aria-label="Daily portraits" onPointerMove={e => {
+    if (e.buttons !== 1 || e.pointerType === "touch") return;
+    const day = (e.target as Element).closest("button")?.dataset.day;
+    if (day && day !== date) change(day);
+  }}>
+    {days.map(d => <button key={d.date} data-day={d.date} aria-label={formatDate(d.date)}
+      ref={d.date === date ? current : undefined} aria-pressed={d.date === date} onPointerDown={e => { if (e.pointerType === "mouse") change(d.date); }} onClick={() => change(d.date)}>
+      <Mini day={d} />
+      <span>{new Date(d.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" })} {d.date.slice(-2)}</span>
+    </button>)}
+  </div>;
 }
 
 export function Dashboard() {
-  const { data: dash, loading: l1 } = useApi<DashboardData>("/health/dashboard");
-  const { data: activities, loading: l2 } = useApi<Activity[]>("/activities", { limit: "6" });
-  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [query, setQuery] = useQueryState("date");
+  const date = validDay(query) ? query : today();
+  const [end, setEnd] = useState(() => date >= shift(today(), -13) ? today() : date);
+  const [detail, setDetail] = useState<Metric | "guide" | "activity" | null>(null);
+  const { data, loading, error } = useApi<Day[]>("/health/portraits", { end });
+  const { data: activities } = useApi<Activity[]>("/activities", { end, limit: "100" });
+  const { data: age } = useApi<Age>("/health/dashboard");
+  const start = shift(end, -13);
+  const change = (next: string) => setQuery(next === today() ? "" : next);
+  useEffect(() => {
+    if (date < start || date > end) setEnd(date);
+  }, [date]);
+  useEffect(() => {
+    function arrow(e: KeyboardEvent) {
+      if (detail || e.altKey || e.metaKey || e.ctrlKey || e.target instanceof HTMLInputElement) return;
+      if (e.key === "ArrowLeft") change(shift(date, -1));
+      if (e.key === "ArrowRight" && date < today()) change(shift(date, 1));
+    }
+    window.addEventListener("keydown", arrow);
+    return () => window.removeEventListener("keydown", arrow);
+  }, [date, detail]);
 
-  if (l1 || l2) return <div class="loading">Pulling your data</div>;
-  if (!dash) return <div class="loading">No data</div>;
+  const since = shift(date, -13);
+  const days = data?.filter(d => d.date <= date && d.date >= since) ?? [];
+  const day = days.at(-1);
+  const activity = activities?.find(a => a.date.slice(0, 10) <= date);
+  const control = <DateControl date={date} change={change} />;
+  if (error || !day || day.date !== date) return <main class="empty">
+    {control}<h1>{loading ? "Gathering signals…" : error ? "Garmin unavailable" : "No readings for this day"}</h1>
+    {day && <button onClick={() => change(day.date)}>View {formatDate(day.date)}</button>}
+    {error && <button onClick={() => location.reload()}>Retry</button>}
+  </main>;
 
-  const latest = dash.daily[dash.daily.length - 1];
-  const latestSleep = dash.sleep[dash.sleep.length - 1];
-  const latestTraining = dash.training[dash.training.length - 1];
-  const latestHrv = dash.hrv[dash.hrv.length - 1];
-  const latestBattery = dash.body_battery[dash.body_battery.length - 1];
-  const fa = dash.fitness_age;
-
-  const intensityMin = latest ? (latest.moderate_intensity_minutes || 0) + (latest.vigorous_intensity_minutes || 0) : 0;
-  const intensityGoal = latest?.intensity_minutes_goal || 150;
-
-  const readinessScore = latestTraining?.score != null ? Math.round(latestTraining.score) : null;
-  const tone = scoreTone(readinessScore ?? undefined);
-  const phrase = readinessPhrase(latestTraining?.level);
-
-  const dateStr = latest
-    ? new Date(latest.calendar_date + "T00:00:00").toLocaleDateString("en-US", {
-        weekday: "long", month: "long", day: "numeric", year: "numeric",
-      })
-    : "";
-
-  const ringColor = toneColor(tone);
-
-  return (
-    <div>
-      <div class="page-header">
-        <div class="eyebrow">Today</div>
-        <h1>
-          Your <em>daily</em> signals
-        </h1>
-        <div class="dateline">
-          <span>{dateStr}</span>
-          {latestTraining?.feedback_short && (
-            <>
-              <span class="sep">·</span>
-              <span class="accent">
-                {latestTraining.feedback_short.replace(/_/g, " ").toLowerCase()}
-              </span>
-            </>
-          )}
-          <span class="sep">·</span>
-          <span>{dash.daily.length}-day window</span>
-        </div>
+  const fa = age?.fitness_age;
+  const title = words(day.feedback_short) ?? words(day.level) ?? "Awaiting data";
+  const extras = [
+    ["Steps", day.steps?.toLocaleString(), "steps", day.daily_step_goal && "Goal " + day.daily_step_goal.toLocaleString()],
+    ["Intensity", day.intensity, "active_minutes", day.intensity_minutes_goal && "Goal " + day.intensity_minutes_goal + " min"],
+    ["Calories", day.calories?.toLocaleString(), "calories", day.active_kilocalories != null && day.active_kilocalories + " active"],
+    ["SpO₂", day.average_spo2 != null ? Math.round(day.average_spo2) + "%" : null, "spo2"],
+    ["Floors", day.floors_ascended != null ? Math.round(day.floors_ascended) : null, "floors"],
+    ["Fitness age", fa?.fitness_age, null, fa && "Latest · actual " + fa.chronological_age],
+  ];
+  return <main>
+    <section class="portrait">
+      <div class="summary">
+        {control}
+        <button class="readiness" onClick={() => setDetail("readiness")}>
+          <span class="kicker">Training readiness <Icon name="arrow" size={14} /></span>
+          <span class="score">{value("readiness", day.readiness)}<small>/ 100</small></span>
+          <span class="verdict">{title}</span>
+        </button>
+        {activity && <button class="latest" onClick={() => setDetail("activity")}>
+          <span class="kicker">Last activity <Icon name="arrow" size={14} /></span>
+          <span class="activity-name"><Icon name="run" size={21} />{activity.name || words(activity.type)}</span>
+          <span>{activity.date.slice(0, 10) === today() ? "Today" : formatDate(activity.date.slice(0, 10))} · {formatMinutes(Math.round(activity.duration_min))}{activity.distance_km > 0 && " · " + formatDistanceKm(activity.distance_km)}</span>
+        </button>}
       </div>
-
-      {/* HERO — Oura-style readiness ring with stat tiles */}
-      <section class="hero">
-        <div class="hero-main">
-          <ReadinessRing score={readinessScore} color={ringColor} />
-          <div class="hero-pullquote">
-            {phrase.text} <em>{phrase.em}</em>
-          </div>
-          <div style="display:flex;gap:0.5rem;margin-top:0.75rem;align-items:center;flex-wrap:wrap;justify-content:center">
-            {levelBadge(latestTraining?.level)}
-            {latestTraining?.recovery_time != null && (
-              <span style="font-size:0.75rem;color:var(--fg-3);font-weight:500">
-                Recovery · {Math.round(latestTraining.recovery_time)}h
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div class="hero-side">
-          <div class="hero-kpi">
-            <div class={`kpi-num ${latestHrv?.status === "BALANCED" ? "teal" : latestHrv?.status === "LOW" ? "crimson" : "ochre"}`}>
-              {latestHrv?.last_night ?? latestHrv?.weekly_avg ?? "—"}
-              <span style="font-size:0.55em;color:var(--fg-3);margin-left:0.25em;font-weight:500">ms</span>
-            </div>
-            <div class="kpi-meta">
-              <div class="kpi-label">HRV — overnight</div>
-              <div class="kpi-sub">
-                {latestHrv
-                  ? `baseline ${Math.round(latestHrv.baseline_low || 0)}–${Math.round(latestHrv.baseline_upper || 0)} · ${latestHrv.status?.toLowerCase()}`
-                  : "—"}
-              </div>
-            </div>
-          </div>
-
-          <div class="hero-kpi">
-            <div class="kpi-num indigo">
-              {latestSleep?.sleep_hours != null ? round(latestSleep.sleep_hours) : "—"}
-              {latestSleep?.sleep_hours != null && <span style="font-size:0.55em;color:var(--fg-3);margin-left:0.25em;font-weight:500">hrs</span>}
-            </div>
-            <div class="kpi-meta">
-              <div class="kpi-label">Sleep — last night</div>
-              <div class="kpi-sub">
-                {latestSleep
-                  ? `deep ${Math.round(latestSleep.deep_min)}m · rem ${Math.round(latestSleep.rem_min)}m`
-                  : "—"}
-              </div>
-            </div>
-          </div>
-
-          <div class="hero-kpi">
-            <div class="kpi-num crimson">
-              {latest?.resting_heart_rate ?? "—"}
-              <span style="font-size:0.55em;color:var(--fg-3);margin-left:0.25em;font-weight:500">bpm</span>
-            </div>
-            <div class="kpi-meta">
-              <div class="kpi-label">Resting HR</div>
-              <div class="kpi-sub">
-                {dash.daily.filter((d) => d.resting_heart_rate).length}-day data
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Signals section */}
-      <div class="section-rule">
-        <div class="section-rule-num">I.</div>
-        <div class="section-rule-title">Signals</div>
-        <div class="section-rule-line"></div>
-        <div class="section-rule-meta">{dash.daily.length} days</div>
+      <Bloom day={day} onInspect={i => setDetail(readings[i]!)} explain={() => setDetail("guide")} />
+      <div class="readings">
+        {readings.map(key => {
+          const [label, unit, color] = metrics[key];
+          return <button key={key} class="reading" style={{ "--signal": color }} onClick={() => setDetail(key)}>
+            <Icon name={key} size={20} />
+            <span>{label}<strong>{value(key, day[key])}<small>{unit || (key === "load" ? "7d" : "")}</small></strong></span>
+            <Sparkline color={color} height={32} data={days.map(d => d[key]).filter(n => n != null)} />
+            <Icon name="next" size={13} />
+          </button>;
+        })}
       </div>
-
-      <div class="cards">
-        <MetricCard
-          label="Body Battery"
-          value={latestBattery?.highest ?? latest?.body_battery_highest ?? "--"}
-          color="var(--teal)"
-          href="/stress"
-          sub={latestBattery ? `wake ${latestBattery.at_wake} · +${latestBattery.charged}/-${latestBattery.drained}` : ""}
-        >
-          <Sparkline
-            data={dash.body_battery.length > 0
-              ? dash.body_battery.map((b) => b.highest).filter(Boolean) as number[]
-              : dash.daily.map((d) => d.body_battery_highest).filter(Boolean) as number[]}
-            color="var(--teal)"
-          />
-        </MetricCard>
-
-        <MetricCard
-          label="Sleep"
-          value={latestSleep?.sleep_hours != null ? round(latestSleep.sleep_hours) : "--"}
-          unit="hrs"
-          color="var(--indigo)"
-          href="/sleep"
-        >
-          {latestSleep && (
-            <SleepBar
-              deep={latestSleep.deep_min} light={latestSleep.light_min}
-              rem={latestSleep.rem_min} awake={latestSleep.awake_min}
-            />
-          )}
-        </MetricCard>
-
-        <MetricCard
-          label="Stress"
-          value={latest?.average_stress_level ?? "--"}
-          color="var(--rust)"
-          href="/stress"
-        >
-          {latest && (
-            <StressBar
-              low={latest.low_stress_seconds || 0}
-              med={latest.medium_stress_seconds || 0}
-              high={latest.high_stress_seconds || 0}
-            />
-          )}
-          <Sparkline
-            data={dash.daily.map((d) => d.average_stress_level).filter(Boolean) as number[]}
-            color="var(--rust)"
-          />
-        </MetricCard>
-
-        <MetricCard
-          label="Steps"
-          value={latest?.total_steps?.toLocaleString() ?? "--"}
-          color="var(--moss)"
-          href="/trends"
-          sub={latest?.daily_step_goal ? `goal ${latest.daily_step_goal.toLocaleString()}` : ""}
-        >
-          {latest?.daily_step_goal && (
-            <ProgressArc value={latest.total_steps || 0} goal={latest.daily_step_goal} color="var(--moss)" />
-          )}
-        </MetricCard>
-
-        <MetricCard
-          label="Intensity"
-          value={intensityMin}
-          unit="min"
-          color="var(--rust)"
-          href="/trends"
-          sub={`goal ${intensityGoal}`}
-        >
-          <ProgressArc value={intensityMin} goal={intensityGoal} color="var(--rust)" />
-        </MetricCard>
-
-        <MetricCard
-          label="Calories"
-          value={latest?.total_kilocalories ? Math.round(latest.total_kilocalories).toLocaleString() : "--"}
-          unit="kcal"
-          color="var(--ochre)"
-          href="/trends"
-          sub={latest?.active_kilocalories ? `active ${Math.round(latest.active_kilocalories)}` : ""}
-        />
-
-        {fa && (
-          <MetricCard
-            label="Fitness Age"
-            value={round(fa.fitness_age, 0)}
-            color="var(--teal)"
-            href="/training"
-            sub={`actual ${fa.chronological_age}`}
-          />
-        )}
-
-        <MetricCard
-          label="SpO₂"
-          value={latest?.average_spo2 != null ? round(latest.average_spo2) : "--"}
-          unit="%"
-          color="var(--slate)"
-          href="/trends"
-        />
-
-        <MetricCard
-          label="Floors"
-          value={latest?.floors_ascended != null ? round(latest.floors_ascended, 0) : "--"}
-          color="var(--moss)"
-          href="/trends"
-        >
-          <Sparkline
-            data={dash.daily.map((d) => d.floors_ascended).filter(Boolean) as number[]}
-            color="var(--moss)"
-          />
-        </MetricCard>
-      </div>
-
-      {/* Recent Activities */}
-      <div class="section-rule">
-        <div class="section-rule-num">II.</div>
-        <div class="section-rule-title">The ledger</div>
-        <div class="section-rule-line"></div>
-        <div class="section-rule-meta">latest {activities?.length ?? 0}</div>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Activity</th>
-              <th>Type</th>
-              <th>Duration</th>
-              <th>Distance</th>
-              <th>Avg HR</th>
-            </tr>
-          </thead>
-          <tbody>
-            {activities?.map((a) => (
-              <>
-                <tr
-                  key={a.id}
-                  onClick={() => setExpandedId(expandedId === a.id ? null : a.id)}
-                  style="cursor:pointer"
-                >
-                  <td>{formatDate(a.date?.slice(0, 10) ?? "")}</td>
-                  <td>{a.name}</td>
-                  <td><span class="badge badge-blue">{a.type}</span></td>
-                  <td>{a.duration_min ? `${Math.round(a.duration_min)}m` : "--"}</td>
-                  <td>{a.distance_km ? formatDistanceKm(a.distance_km) : "--"}</td>
-                  <td>{a.avg_hr ? `${Math.round(a.avg_hr)} bpm` : "--"}</td>
-                </tr>
-                {expandedId === a.id && (
-                  <tr key={`${a.id}-detail`}>
-                    <td colspan={6} style="padding:0;background:var(--paper)">
-                      <ActivityDetail id={a.id} />
-                    </td>
-                  </tr>
-                )}
-              </>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
+    </section>
+    <section class="timeline">
+      <div class="row-between"><h2 class="kicker">Daily portraits</h2><span>Drag to explore <kbd>←</kbd> <kbd>→</kbd></span></div>
+      <Gallery days={data!.filter(d => d.date >= start)} date={date} change={change} />
+    </section>
+    <section class="extras">
+      <div class="row-between"><h2 class="kicker">More signals · {formatDate(date)}</h2><a href={"/oura?date=" + date}>Compare with Oura <Icon name="arrow" size={14} /></a></div>
+      <div>{extras.map(([label, n, path, sub]) => <a href={path ? "/trends?metric=" + path : "/training"}>{label}<strong>{n ?? "—"}</strong>{sub || ""}</a>)}</div>
+    </section>
+    {detail && <Sheet close={() => setDetail(null)} title={detail === "guide" ? "Reading your bloom" : detail === "activity" ? activity?.name || "Last activity" : metrics[detail][0]}>
+      {detail === "guide" ? <div class="guide">
+        <p>Each day grows a different shape. Select a strand or a reading to see its history.</p>
+        {readings.slice(0, 5).map(k => <button onClick={() => setDetail(k)} style={{ "--signal": metrics[k][2] }}><Icon name={k} />{metrics[k][4]}</button>)}
+        <p>Missing signals use neutral settings. Without resting HR, the pulse stops.</p>
+      </div> : detail === "activity" ? activity && <ActivityDetail id={activity.id} /> : <MetricDetail days={days} metric={detail} />}
+    </Sheet>}
+  </main>;
 }
