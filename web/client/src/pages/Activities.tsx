@@ -5,7 +5,7 @@ import { formatDate, formatDistanceKm, formatDuration, formatPace, kmToMiles, ro
 import { MetricCard } from "../components/MetricCard";
 import { ActivityDetail } from "../components/ActivityDetail";
 
-interface Activity {
+export interface Activity {
   id: number;
   name: string;
   type: string;
