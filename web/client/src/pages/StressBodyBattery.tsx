@@ -1,3 +1,5 @@
+import { historyRange } from "../lib/flight";
+import { useState } from "preact/hooks";
 import { useApi } from "../lib/hooks";
 import { useQueryState } from "../lib/useQueryState";
 import { round, formatDate } from "../lib/format";
@@ -205,23 +207,22 @@ function DayDrilldown({ date }: { date: string }) {
 
 export function StressBodyBattery() {
   const [selectedDate, setSelectedDate] = useQueryState("date", "");
-  const { data: stressData, loading: l1 } = useApi<StressRow[]>("/health/stress", { days: "30" });
-  const { data: batteryData, loading: l2 } = useApi<BatteryRow[]>("/health/body-battery", { days: "30" });
+  const [range] = useState(() => historyRange(selectedDate));
+  const { data: stressData, loading: l1 } = useApi<StressRow[]>("/health/stress", range);
+  const { data: batteryData, loading: l2 } = useApi<BatteryRow[]>("/health/body-battery", range);
 
   if (l1 || l2) return <div class="loading">Loading...</div>;
 
-  const latestStress = stressData?.[stressData.length - 1];
-  const latestBattery = batteryData?.[batteryData.length - 1];
+  const latestStress = stressData?.find(row => row.calendar_date === selectedDate) ?? stressData?.[stressData.length - 1];
+  const latestBattery = batteryData?.find(row => row.calendar_date === selectedDate) ?? batteryData?.[batteryData.length - 1];
 
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">Reservoirs</div>
-        <h1>
-          Stress &amp; <em>battery</em>
-        </h1>
+        <div class="eyebrow">MFD 03 / Garmin</div>
+        <h1>Stress & battery</h1>
         <div class="dateline">
-          <span>Last 30 days</span>
+          <span>{range.end ? "30 days through " + formatDate(range.end) : "Last 30 days"}</span>
           <span class="sep">/</span>
           <span class="accent">Select a date for 24h detail</span>
         </div>

@@ -396,8 +396,12 @@ paths:
     get:
       operationId: getApiHealthDashboard
       tags: [health]
-      summary: Last 14 days of daily, sleep, readiness, HRV, body battery, plus latest fitness age
+      summary: Fourteen days of daily readings, sleep, readiness, HRV and battery, plus latest fitness age
+      description: Daily rows include last_hr, avg_hr, training_status and the seven-day sum of activity load (load_7d).
+      parameters:
+        - $ref: "#/components/parameters/end"
       responses:
+        "400": { description: Invalid end date }
         "200":
           description: OK
           content:

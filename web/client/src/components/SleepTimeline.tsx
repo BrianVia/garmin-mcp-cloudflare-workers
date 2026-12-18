@@ -108,11 +108,11 @@ export function SleepTimeline({ levels, heartRate, hrv, stress, bodyBattery, res
     <div>
       {/* Stage timeline */}
       <div style="margin-bottom:0.25rem">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:0.5rem">
           <span style="font-size:0.75rem;font-weight:600;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.05em">
             Sleep Stages
           </span>
-          <div style="display:flex;gap:1rem">
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
             {Object.entries(LEVEL_NAMES).map(([k, name]) => (
               <span key={k} style="display:flex;align-items:center;gap:0.25rem;font-size:0.7rem;color:var(--text-dim)">
                 <span style={`width:10px;height:10px;border-radius:2px;background:${LEVEL_COLORS[Number(k)]}`} />
@@ -150,10 +150,11 @@ export function SleepTimeline({ levels, heartRate, hrv, stress, bodyBattery, res
           <span style="position:absolute;left:0;font-size:0.65rem;color:var(--text-dim)">
             {formatTime(sleepStart)}
           </span>
-          {hours.map((h) => {
+          {hours.map((h, i) => {
             const left = ((h.ts - sleepStart) / totalDuration) * 100;
+            if (left < 10 || left > 90) return null;
             return (
-              <span
+              <span class={i % 3 ? "hour-minor" : ""}
                 key={h.ts}
                 style={`position:absolute;left:${left}%;transform:translateX(-50%);font-size:0.65rem;color:var(--text-dim)`}
               >

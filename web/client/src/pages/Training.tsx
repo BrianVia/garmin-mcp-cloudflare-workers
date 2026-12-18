@@ -1,3 +1,6 @@
+import { historyRange, todayET, type DashboardData } from "../lib/flight";
+
+import { useQueryState } from "../lib/useQueryState";
 import { useApi } from "../lib/hooks";
 import { round, formatDate, formatDistanceMeters, formatDuration, metersToMiles } from "../lib/format";
 import { MetricCard } from "../components/MetricCard";
@@ -56,7 +59,7 @@ const PR_TYPE_LABELS: Record<number, { label: string; unit: string; format: (v: 
 
 function levelBadge(level?: string) {
   if (!level) return null;
-  const cls = level === "PRIME" || level === "PRODUCTIVE" ? "badge-green"
+  const cls = level === "PRIME" || level === "HIGH" || level === "PRODUCTIVE" ? "badge-green"
     : level === "RECOVERY" || level === "MAINTAINING" ? "badge-yellow" : "badge-red";
   return <span class={`badge ${cls}`}>{level}</span>;
 }
@@ -84,7 +87,12 @@ function FactorBar({ label, pct }: { label: string; pct: number }) {
 }
 
 export function Training() {
-  const { data, loading } = useApi<TrainingData>("/health/training", { days: "30" });
+  const [selectedDate] = useQueryState("date", "");
+  const range = historyRange(selectedDate);
+  const { data, loading } = useApi<TrainingData>("/health/training", range);
+  const end = range.end || todayET();
+  const { data: load } = useApi<DashboardData>("/health/dashboard", { end });
+  const latestLoad = load?.daily.find(row => row.calendar_date === end);
   const { data: prs } = useApi<PersonalRecord[]>("/health/personal-records");
 
   if (loading) return <div class="loading">Loading...</div>;
@@ -98,12 +106,10 @@ export function Training() {
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">Adaptation</div>
-        <h1>
-          The <em>work</em>
-        </h1>
+        <div class="eyebrow">MFD 04 / Garmin</div>
+        <h1>Training</h1>
         <div class="dateline">
-          <span>Readiness, endurance, performance</span>
+          <span>30 days through {formatDate(end)}</span>
           {latestR?.feedback_short && (
             <>
               <span class="sep">/</span>
@@ -126,6 +132,10 @@ export function Training() {
           <Sparkline data={data.readiness.map((r) => r.score).filter(Boolean) as number[]} color="var(--color-training)" />
         </MetricCard>
 
+        <MetricCard label="7-day load" value={latestLoad?.load_7d ?? "—"} color="var(--phosphor)"
+          sub={latestLoad?.training_status ?? load?.training.find(row => row.calendar_date === end)?.acwr_factor_feedback ?? "Sum of activity loads"}>
+          <Sparkline data={load?.daily.map(row => row.load_7d).filter(Number.isFinite) ?? []} color="var(--phosphor)" />
+        </MetricCard>
         <MetricCard
           label="Endurance Score"
           value={latestE?.overall_score ?? "--"}

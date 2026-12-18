@@ -1,3 +1,5 @@
+import { historyRange } from "../lib/flight";
+import { useState } from "preact/hooks";
 import { useApi } from "../lib/hooks";
 import { useQueryState } from "../lib/useQueryState";
 import { round, formatDate, formatMinutes } from "../lib/format";
@@ -141,7 +143,7 @@ function NightDetail({ date }: { date: string }) {
   const { data, loading } = useApi<SleepDetail>(`/health/sleep/${date}`);
 
   if (loading) return <div class="loading" style="padding:1.5rem">Loading night detail...</div>;
-  if (!data || !data.levels?.length) return <div class="loading" style="padding:1.5rem">No detailed data available</div>;
+  if (!data || !data.levels?.length || !data.times) return <div class="loading" style="padding:1.5rem">No detailed data available</div>;
 
   return (
     <div style="padding:1rem 1.25rem 1.25rem;border-top:1px solid var(--border)">
@@ -162,13 +164,14 @@ function NightDetail({ date }: { date: string }) {
 
 export function Sleep() {
   const [expandedDate, setExpandedDate] = useQueryState("date", "");
-  const { data, loading } = useApi<SleepRow[]>("/health/sleep", { days: "30" });
-  const { data: consistency } = useApi<SleepTimeRow[]>("/health/sleep/consistency", { days: "30" });
+  const [range] = useState(() => historyRange(expandedDate));
+  const { data, loading } = useApi<SleepRow[]>("/health/sleep", range);
+  const { data: consistency } = useApi<SleepTimeRow[]>("/health/sleep/consistency", range);
 
   if (loading) return <div class="loading">Loading...</div>;
   if (!data?.length) return <div class="loading">No sleep data available</div>;
 
-  const latest = data[data.length - 1]!;
+  const latest = data.find(row => row.calendar_date === expandedDate) ?? data[data.length - 1]!;
   const avgHours = data.reduce((s, d) => s + (d.sleep_hours || 0), 0) / data.length;
   const avgDeep = data.reduce((s, d) => s + (d.deep_min || 0), 0) / data.length;
   const avgRem = data.reduce((s, d) => s + (d.rem_min || 0), 0) / data.length;
@@ -176,20 +179,18 @@ export function Sleep() {
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">Nocturnal Record</div>
-        <h1>
-          Hours <em>asleep</em>
-        </h1>
+        <div class="eyebrow">MFD 01 / Garmin</div>
+        <h1>Sleep</h1>
         <div class="dateline">
-          <span>Last 30 days</span>
+          <span>{range.end ? "30 days through " + formatDate(range.end) : "Last 30 days"}</span>
           <span class="sep">/</span>
-          <span class="accent">Click a row for night detail</span>
+          <span class="accent">Select a date for night detail</span>
         </div>
       </div>
 
       <div class="cards">
         <MetricCard
-          label="Last Night"
+          label={formatDate(latest.calendar_date)}
           value={round(latest.sleep_hours)}
           unit="hrs"
           color="var(--color-sleep)"
@@ -218,6 +219,11 @@ export function Sleep() {
         </MetricCard>
       </div>
 
+      {expandedDate && <div class="chart-container" id="night">
+        <h3>Night detail · {formatDate(expandedDate)}</h3>
+        <NightDetail date={expandedDate} />
+      </div>}
+
       {/* Sleep consistency chart */}
       {consistency && consistency.length > 0 && (
         <SleepConsistency data={consistency} />
@@ -242,15 +248,15 @@ export function Sleep() {
           </thead>
           <tbody>
             {[...data].reverse().map((d) => (
-              <>
                 <tr
                   key={d.calendar_date}
-                  onClick={() =>
-                    setExpandedDate(expandedDate === d.calendar_date ? "" : d.calendar_date)
-                  }
+                  onClick={() => {
+                    setExpandedDate(expandedDate === d.calendar_date ? "" : d.calendar_date);
+                    requestAnimationFrame(() => document.getElementById("night")?.scrollIntoView());
+                  }}
                   style="cursor:pointer"
                 >
-                  <td>{formatDate(d.calendar_date)}</td>
+                  <td><button aria-expanded={expandedDate === d.calendar_date}>{formatDate(d.calendar_date)}</button></td>
                   <td>{round(d.sleep_hours)}h</td>
                   <td>{formatMinutes(d.deep_min)}</td>
                   <td>{formatMinutes(d.light_min)}</td>
@@ -264,14 +270,6 @@ export function Sleep() {
                     <FeedbackBadge feedback={d.sleep_score_feedback} insight={d.sleep_score_insight} />
                   </td>
                 </tr>
-                {expandedDate === d.calendar_date && (
-                  <tr key={`${d.calendar_date}-detail`}>
-                    <td colspan={9} style="padding:0;background:var(--bg-card)">
-                      <NightDetail date={d.calendar_date} />
-                    </td>
-                  </tr>
-                )}
-              </>
             ))}
           </tbody>
         </table>

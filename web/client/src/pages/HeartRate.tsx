@@ -1,3 +1,5 @@
+import { historyRange, type DashboardData } from "../lib/flight";
+import { useState } from "preact/hooks";
 import { useApi } from "../lib/hooks";
 import { useQueryState } from "../lib/useQueryState";
 import { round, formatDate } from "../lib/format";
@@ -152,7 +154,9 @@ function HrDayChart({ data, height = 120 }: { data: IntradayPoint[]; height?: nu
 
 export function HeartRate() {
   const [selectedDate, setSelectedDate] = useQueryState("date", "");
-  const { data, loading } = useApi<HrRow[]>("/health/heart-rate", { days: "30" });
+  const [range] = useState(() => historyRange(selectedDate));
+  const { data, loading } = useApi<HrRow[]>("/health/heart-rate", range);
+  const { data: variability } = useApi<DashboardData["hrv"]>("/health/hrv", range);
   const { data: detail } = useApi<HrDetail | null>(
     selectedDate ? `/health/heart-rate/${selectedDate}` : "/health/heart-rate",
     selectedDate ? undefined : { days: "0" }
@@ -161,23 +165,26 @@ export function HeartRate() {
   if (loading) return <div class="loading">Loading...</div>;
   if (!data?.length) return <div class="loading">No heart rate data</div>;
 
-  const latest = data[data.length - 1]!;
+  const latest = data.find(row => row.calendar_date === selectedDate) ?? data[data.length - 1]!;
+  const hrv = variability?.find(row => row.calendar_date === (selectedDate || latest.calendar_date));
 
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">The Engine</div>
-        <h1>
-          Heart <em>rate</em>
-        </h1>
+        <div class="eyebrow">MFD 02 / Garmin</div>
+        <h1>Heart rate & HRV</h1>
         <div class="dateline">
-          <span>Last 30 days</span>
+          <span>{range.end ? "30 days through " + formatDate(range.end) : "Last 30 days"}</span>
           <span class="sep">/</span>
           <span class="accent">Select a date for 24h detail</span>
         </div>
       </div>
 
       <div class="cards">
+        <MetricCard label="Overnight HRV" value={hrv?.last_night ?? "—"} unit="ms" href="/trends?metric=hrv"
+          color="var(--color-hrv)" sub={hrv ? `Baseline ${hrv.baseline_low ?? "—"}–${hrv.baseline_upper ?? "—"} · ${hrv.status ?? ""}` : ""}>
+          <Sparkline data={variability?.map(h => h.last_night).filter(Number.isFinite) ?? []} color="var(--color-hrv)" />
+        </MetricCard>
         <MetricCard label="Resting HR" value={latest.resting_hr ?? "--"} unit="bpm" color="var(--color-hr)">
           <Sparkline data={data.map((d) => d.resting_hr).filter(Boolean) as number[]} color="var(--color-hr)" />
         </MetricCard>

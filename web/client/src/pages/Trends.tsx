@@ -136,12 +136,10 @@ export function Trends() {
   return (
     <div>
       <div class="page-header">
-        <div class="eyebrow">The Long View</div>
-        <h1>
-          Over <em>time</em>
-        </h1>
+        <div class="eyebrow">MFD 06 / Garmin</div>
+        <h1>Trends</h1>
         <div class="dateline" style="margin-top:1rem">
-          <select
+          <select aria-label="metric"
             value={metric}
             onChange={(e) => setMetric((e.target as HTMLSelectElement).value)}
           >
@@ -153,7 +151,7 @@ export function Trends() {
               </optgroup>
             ))}
           </select>
-          <select
+          <select aria-label="period"
             value={period}
             onChange={(e) => setPeriod((e.target as HTMLSelectElement).value)}
           >
@@ -161,7 +159,7 @@ export function Trends() {
             <option value="week">Weekly</option>
             <option value="month">Monthly</option>
           </select>
-          <select
+          <select aria-label="compare"
             value={compare}
             onChange={(e) => setCompare((e.target as HTMLSelectElement).value)}
           >
