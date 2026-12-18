@@ -1,15 +1,6 @@
-/* ──────────────────────────────────────────────────────────────
-   GIVEMYDATA — Vital signals dashboard
-   Aesthetic: Oura / Apple Health / Fitbit dark mode.
-   Cool near-black surfaces, vivid but muted biosignal accents,
-   Inter sans everywhere, rounded tiles, no shadow-heavy elevation.
-   ────────────────────────────────────────────────────────────── */
-
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
-
 :root {
   /* ── Surfaces (pure near-black, no tint) ──────────────────── */
-  --bg-0: #08090b;            /* app background */
+  --bg-0: #050608;            /* app background */
   --bg-1: #0d0e11;            /* raised */
   --bg-2: #111216;            /* tile / card */
   --bg-3: #16181d;            /* hovered tile */
@@ -18,8 +9,8 @@
   /* ── Text (warm ivory on near-black — the Oura move) ─────── */
   --fg-1: #f2efe8;            /* primary, numerals — ivory */
   --fg-2: #b7b4ab;            /* body */
-  --fg-3: #7d7a72;            /* secondary labels */
-  --fg-4: #4d4b46;            /* axis, faint */
+  --fg-3: #a9a8a6;            /* secondary labels */
+  --fg-4: #909196;            /* axis, faint */
   --fg-5: #2c2b27;            /* quietest */
 
   /* ── Rules / borders (barely visible hairlines) ──────────── */
@@ -107,10 +98,10 @@
   --color-spo2: var(--cyan);
 
   /* ── Fonts ───────────────────────────────────────────────── */
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text',
+  --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text',
                'Segoe UI', system-ui, sans-serif;
-  --font-mono: 'Inter', system-ui, sans-serif;       /* kept as alias */
-  --font-serif: 'Inter', system-ui, sans-serif;       /* kept as alias */
+  --font-mono: 'DM Sans', system-ui, sans-serif;       /* kept as alias */
+  --font-serif: 'Instrument Serif', Georgia, serif;
   --font: var(--font-sans);
 
   /* ── Radii (Apple Health / Oura-style generous rounding) ── */
@@ -161,100 +152,6 @@ a:hover { color: var(--teal); }
   padding: 0 1.5rem 6rem;
 }
 
-/* ── Nav (quieter Oura-style top bar) ──────────────────── */
-.masthead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 2rem 0 2rem;
-  gap: 2rem;
-  flex-wrap: wrap;
-}
-
-.brand {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  flex-shrink: 0;
-}
-
-.brand-mark {
-  font-family: var(--font-sans);
-  font-size: 1.125rem;
-  font-weight: 500;
-  color: var(--fg-1);
-  line-height: 1;
-  letter-spacing: -0.02em;
-  text-transform: none;
-  font-style: normal;
-}
-
-.brand-mark .amp {
-  color: var(--teal);
-  font-style: normal;
-  font-weight: 500;
-}
-
-.brand-tag {
-  font-family: var(--font-sans);
-  font-size: 0.6875rem;
-  font-weight: 400;
-  color: var(--fg-4);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.brand-tag .dot {
-  color: var(--fg-4);
-  margin: 0 0.375rem;
-}
-
-nav.links {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0;
-  background: transparent;
-  border-radius: 0;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  border: none;
-}
-
-nav.links a {
-  position: relative;
-  padding: 0.45rem 0.75rem;
-  color: var(--fg-3);
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  font-weight: 400;
-  letter-spacing: 0;
-  text-transform: none;
-  white-space: nowrap;
-  border-radius: 0;
-  transition: color 0.2s var(--ease);
-}
-
-nav.links a:hover { color: var(--fg-1); background: transparent; }
-
-nav.links a.active {
-  color: var(--fg-1);
-  background: transparent;
-  box-shadow: none;
-  font-weight: 500;
-}
-
-nav.links a.active::before {
-  content: '';
-  position: absolute;
-  left: 0.75rem;
-  right: 0.75rem;
-  bottom: -0.375rem;
-  height: 1px;
-  background: var(--fg-1);
-  opacity: 0.8;
-}
-
 /* ── Page Header (quiet Oura-style title block) ──────────── */
 .page-header {
   margin: 1rem 0 2.5rem;
@@ -279,7 +176,7 @@ nav.links a.active::before {
 
 .page-header h1 {
   font-family: var(--font-sans);
-  font-size: clamp(2rem, 4vw, 2.625rem);
+  font-size: clamp(2.5rem, 5vw, 5rem);
   font-weight: 400;
   color: var(--fg-1);
   line-height: 1.05;
@@ -288,8 +185,9 @@ nav.links a.active::before {
 }
 
 .page-header h1 em {
-  font-style: normal;
-  color: var(--fg-1);
+  font-family: var(--font-serif);
+  font-style: italic;
+  color: #ffbc84;
   font-weight: 400;
 }
 
@@ -309,220 +207,6 @@ nav.links a.active::before {
 
 .page-header .dateline .sep { color: var(--fg-5); }
 .page-header .dateline .accent { color: var(--fg-2); }
-
-/* ── Hero (Oura-style — borderless, generous whitespace) ── */
-.hero {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 3rem;
-  align-items: center;
-  background: transparent;
-  border: none;
-  border-top: 1px solid var(--rule-1);
-  border-bottom: 1px solid var(--rule-1);
-  border-radius: 0;
-  padding: 3rem 0.5rem;
-  margin-bottom: 3rem;
-  position: relative;
-  overflow: visible;
-}
-
-.hero::before { content: none; }
-
-.hero-main {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: none;
-  position: relative;
-  gap: 0;
-}
-
-/* Ring label */
-.hero-label {
-  font-family: var(--font-sans);
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--fg-3);
-  letter-spacing: 0.01em;
-  text-transform: none;
-  margin: 0 0 0.5rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-}
-.hero-label::after { content: none; }
-
-/* The huge score inside the ring (we overlay SVG + number via .readiness-ring) */
-.hero-figure {
-  font-family: var(--font-sans);
-  font-size: 3.25rem;
-  line-height: 1;
-  color: var(--fg-1);
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 0.125rem;
-  font-feature-settings: 'tnum' on, 'lnum' on;
-}
-
-.hero-figure .slash,
-.hero-figure .denom {
-  color: var(--fg-4);
-  font-weight: 500;
-  font-size: 0.9rem;
-  letter-spacing: 0;
-}
-
-/* Readiness ring container */
-.readiness-ring {
-  position: relative;
-  width: 260px;
-  height: 260px;
-  display: grid;
-  place-items: center;
-}
-.readiness-ring svg { width: 100%; height: 100%; display: block; transform: rotate(-90deg); }
-.readiness-ring .ring-track { stroke: var(--rule-1); }
-.readiness-ring .ring-fill {
-  stroke-linecap: round;
-  transition: stroke-dashoffset 1.4s var(--ease-out);
-  filter: drop-shadow(0 0 6px currentColor);
-  opacity: 0.95;
-}
-.readiness-ring .ring-inner {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  text-align: center;
-}
-.readiness-ring .ring-label {
-  font-size: 0.625rem;
-  font-weight: 500;
-  letter-spacing: 0.22em;
-  color: var(--fg-3);
-  text-transform: uppercase;
-}
-.readiness-ring .ring-num {
-  font-size: 4.5rem;
-  font-weight: 300;
-  line-height: 1;
-  color: var(--fg-1);
-  letter-spacing: -0.045em;
-  font-feature-settings: 'tnum' on, 'lnum' on;
-}
-.readiness-ring .ring-sub {
-  font-size: 0.75rem;
-  color: var(--fg-4);
-  font-weight: 400;
-  letter-spacing: 0.02em;
-}
-
-.hero-pullquote {
-  font-family: var(--font-sans);
-  font-style: normal;
-  font-size: 0.9375rem;
-  color: var(--fg-2);
-  margin-top: 1.25rem;
-  max-width: 32ch;
-  line-height: 1.45;
-  font-weight: 400;
-  letter-spacing: -0.004em;
-  text-align: center;
-}
-.hero-pullquote em { color: var(--fg-1); font-style: normal; font-weight: 500; }
-
-.hero-side {
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0;
-}
-
-.hero-kpi {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.25rem 1.25rem;
-  align-items: center;
-  padding: 1.25rem 0;
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid var(--rule-1);
-  border-radius: 0;
-  transition: none;
-}
-.hero-kpi:hover { background: transparent; }
-.hero-kpi:first-child { padding-top: 0; }
-.hero-kpi:last-child { border-bottom: none; padding-bottom: 0; }
-
-.hero-kpi .kpi-num {
-  font-family: var(--font-sans);
-  font-size: 2.125rem;
-  line-height: 1;
-  color: var(--fg-1);
-  font-weight: 300;
-  letter-spacing: -0.035em;
-  min-width: 3ch;
-  font-feature-settings: 'tnum' on, 'lnum' on;
-}
-.hero-kpi .kpi-num.rust    { color: var(--coral); }
-.hero-kpi .kpi-num.teal    { color: var(--teal); }
-.hero-kpi .kpi-num.ochre   { color: var(--gold); }
-.hero-kpi .kpi-num.indigo  { color: var(--violet); }
-.hero-kpi .kpi-num.crimson { color: var(--coral); }
-
-.hero-kpi .kpi-meta { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
-
-.hero-kpi .kpi-label {
-  font-family: var(--font-sans);
-  font-size: 0.6875rem;
-  color: var(--fg-3);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  font-weight: 500;
-}
-.hero-kpi .kpi-sub {
-  font-family: var(--font-sans);
-  font-size: 0.75rem;
-  color: var(--fg-4);
-  font-weight: 400;
-}
-
-/* ── Section subheaders (quiet) ─────────────────────────── */
-.section-rule {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-  margin: 2.5rem 0 1.25rem;
-}
-.section-rule-num { display: none; }
-.section-rule-title {
-  font-family: var(--font-sans);
-  font-style: normal;
-  font-size: 0.9375rem;
-  font-weight: 500;
-  color: var(--fg-1);
-  letter-spacing: -0.01em;
-}
-.section-rule-line { display: none; }
-.section-rule-meta {
-  font-family: var(--font-sans);
-  font-size: 0.6875rem;
-  color: var(--fg-3);
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  margin-left: auto;
-}
 
 /* ── Cards (borderless, soft, gap-separated) ─────────────── */
 .cards {
@@ -666,7 +350,7 @@ a.card-link:hover { text-decoration: none; }
 
 .table-wrap {
   padding: 1.25rem 0 0;
-  overflow: hidden;
+  overflow-x: auto;
 }
 
 .table-wrap > h3 {
@@ -872,24 +556,13 @@ select {
 /* ── Responsive ─────────────────────────────────────────── */
 @media (max-width: 960px) {
   .app { padding: 0 1rem 4rem; }
-  .hero {
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
-    padding: 1.5rem;
-  }
-  .hero-main { align-items: center; padding: 0; }
-  .hero-side { padding: 0; }
-  .masthead { flex-direction: column; align-items: flex-start; padding: 1.25rem 0; }
-  nav.links { justify-content: flex-start; }
   .cards { grid-template-columns: repeat(2, 1fr); }
-  .readiness-ring { width: 200px; height: 200px; }
-  .readiness-ring .ring-num { font-size: 3.25rem; }
 }
 
 @media (max-width: 560px) {
   .cards { grid-template-columns: 1fr; }
-  .page-header h1 { font-size: 2rem; }
-  .brand-mark { font-size: 1.125rem; }
+  .page-header h1 { font-size: 3rem; }
+
   .panel, .chart-container, .table-wrap { padding: 1.125rem; border-radius: var(--r-md); }
   th, td { padding: 0.625rem 1rem; font-size: 0.8rem; }
   .table-wrap > h3 { padding: 0 1rem 0.75rem; }
@@ -917,3 +590,9 @@ select {
 .t-bone    { color: var(--fg-1); }
 .t-dust    { color: var(--fg-4); }
 .t-ash     { color: var(--fg-3); }
+.row-toggle {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+}

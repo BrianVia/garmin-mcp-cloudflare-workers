@@ -1,4 +1,4 @@
-import { LocationProvider, Router, Route } from "preact-iso";
+import { LocationProvider, Router, Route, useLocation } from "preact-iso";
 import { Nav } from "./components/Nav";
 import { Dashboard } from "./pages/Dashboard";
 import { Sleep } from "./pages/Sleep";
@@ -11,18 +11,25 @@ import { StressBodyBattery } from "./pages/StressBodyBattery";
 export function App() {
   return (
     <LocationProvider>
-      <div class="app">
-        <Nav />
-        <Router>
-          <Route path="/" component={Dashboard} />
-          <Route path="/sleep" component={Sleep} />
-          <Route path="/activities" component={Activities} />
-          <Route path="/training" component={Training} />
-          <Route path="/heart-rate" component={HeartRate} />
-          <Route path="/stress" component={StressBodyBattery} />
-          <Route path="/trends" component={Trends} />
-        </Router>
-      </div>
+      <Pages />
     </LocationProvider>
+  );
+}
+
+function Pages() {
+  const { path } = useLocation();
+  return (
+    <div class={path === "/" ? "brief" : "app"}>
+      {path !== "/" && <Nav />}
+      <Router>
+        <Route path="/" component={Dashboard} />
+        <Route path="/sleep" component={Sleep} />
+        <Route path="/activities" component={Activities} />
+        <Route path="/training" component={Training} />
+        <Route path="/heart-rate" component={HeartRate} />
+        <Route path="/stress" component={StressBodyBattery} />
+        <Route path="/trends" component={Trends} />
+      </Router>
+    </div>
   );
 }
