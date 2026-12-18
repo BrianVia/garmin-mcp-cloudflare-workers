@@ -23,7 +23,7 @@ async function readNight(day: string, token: string) {
   const signal = AbortSignal.timeout(8000);
   async function collection(name: string) {
     const res = await fetch(`https://api.ouraring.com/v2/usercollection/${name}?${query}`, {
-      headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal,
+      headers: { Authorization: `Bearer ${token}` }, redirect: "manual", signal,
     });
     if (!res.ok) throw new Error("Oura unavailable");
     const { data } = z.object({ data: z.array(row) }).parse(await res.json());
@@ -64,8 +64,9 @@ ouraRoutes.get("/", async (c) => {
   try {
     const owner = c.env.OURA_TOKENS?.getByName("owner");
     if (owner) return c.json(await readNight(date.data, await owner.getAccessToken()));
-  } catch {
-    // OAuth failures can include upstream response bodies. Never log or return them.
+  } catch (error) {
+    // OAuth failures can include upstream response bodies. Log only the error type.
+    console.error("oura read failed:", error instanceof Error ? error.name : typeof error);
   }
   return c.json({ error: "Oura unavailable" }, 503);
 });
