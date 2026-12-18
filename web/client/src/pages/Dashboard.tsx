@@ -76,7 +76,7 @@ export function Dashboard() {
   const coach = useCoach(() => setMonth(false));
   const q = coach.question;
   const devices = usePrivate(day, typeof q === "object" && q.oura ? q.days : 1);
-  const { tonal, night, tonalMessage, ouraMessage } = devices;
+  const { tonal, tonalMessage, ouraMessage } = devices;
   function pick(date: string) {
     if (date > today || date < "1970-01-01") return false;
     setAnchor(rulerEnd(end, date, today));
@@ -103,7 +103,7 @@ export function Dashboard() {
       /run|walk|hik|cycl|bik|swim|row|cardio|elliptical|stair|ski|aerobic/i.test(a.type),
   );
   const last = latest?.[0];
-  const state = d && bodyState(days, night, tonal);
+  const state = d && bodyState(days, devices.nights, tonal, activities?.filter((a) => a.date.slice(0, 10) <= day));
   const highlights: Region[] =
     !q || !state
       ? []

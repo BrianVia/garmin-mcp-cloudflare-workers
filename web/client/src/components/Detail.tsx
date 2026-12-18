@@ -13,6 +13,7 @@ export interface Activity {
   duration_min: number;
   distance_km: number;
   type: string;
+  training_load?: number | null;
 }
 
 export type Panel = Region | "Muscles";
@@ -145,7 +146,7 @@ export function Detail({ panel, days, state, devices, activities, close, open }:
                 <i class={state.status[r]} />
                 {r}
                 <b>
-                  {tonal?.readiness[r]} {state.status[r]}
+                  {state.scores[r]} {state.status[r]}
                 </b>
                 <Icon name="next" size={15} />
               </button>
@@ -154,6 +155,7 @@ export function Detail({ panel, days, state, devices, activities, close, open }:
         ) : muscle ? (
           <>
             {d.day !== localToday() && <p>Viewing {formatDate(d.day)}. Tonal provides current readings only.</p>}
+            {(["Quads", "Glutes", "Hamstrings", "Calves"] as string[]).includes(panel) && <p>{state.reasons.Legs}</p>}
             {tonal ? (
               <>
                 <div class="pairs">

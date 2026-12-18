@@ -59,48 +59,97 @@ export function weeklyLoad(days: Day[]) {
   return values.length ? Math.round(values.reduce((sum, n) => sum + n, 0)) : null;
 }
 
-export function bodyState(days: Day[], night?: OuraNight, tonal?: TonalStatus) {
+type Nights = Record<string, OuraNight | null | undefined>;
+type Lift = { date: string; type: string; training_load?: number | null; duration_min?: number | null };
+
+const average = (values: (number | null | undefined)[], min = 1) => {
+  const v = values.filter((n): n is number => n != null);
+  return v.length >= min ? v.reduce((a, b) => a + b, 0) / v.length : null;
+};
+const lowest = (values: (number | null | undefined)[]) => {
+  const v = values.filter((n): n is number => n != null);
+  return v.length ? Math.min(...v) : null;
+};
+const legWork = /run|hik|cycl|bik|ski|stair/i;
+
+/**
+ * One rule per signal, so each device leads where it measures best:
+ * - Overnight (sleep score, HRV, resting HR): the ring first, the watch when the ring has no night.
+ * - Daytime (stress, Body Battery, training load, workouts): the watch, the only source.
+ * - Readiness: both devices get one equal vote.
+ * - Muscles: Tonal readiness, capped by Garmin leg workouts from the last two days.
+ */
+export function bodyState(days: Day[], nights: Nights = {}, tonal?: TonalStatus, activities: Lift[] = []) {
   const d = days.at(-1)!;
-  const rest = days
-    .slice(-8, -1)
-    .map((row) => row.resting)
-    .filter((v) => v != null);
-  const baseline = rest.length >= 3 ? Math.round(rest.reduce((a, b) => a + b) / rest.length) : null;
-  const elevated = baseline != null && d.resting != null && d.resting >= baseline + 5;
-  const low = d.baseline_low != null && d.hrv != null && d.hrv < d.baseline_low;
+  const night = nights[d.day] ?? undefined;
+  const prior = days.slice(-8, -1);
+
+  // Heart: judge each device against its own last 7 nights, never one device's reading against the other's baseline.
+  const ringRest = average(prior.map((r) => nights[r.day]?.resting), 3);
+  const ringHrv = average(prior.map((r) => nights[r.day]?.hrv), 3);
+  const watchRest = average(prior.map((r) => r.resting), 3);
+  const ring = night?.hrv != null && night.resting != null && ringRest != null && ringHrv != null;
+  const watch = d.resting != null && watchRest != null;
+  const source = ring ? "Oura" : watch ? "Garmin" : null;
+  const rest = ring ? night!.resting! : d.resting;
+  const restBase = ring ? ringRest : watchRest;
+  // ponytail: Oura has no published HRV band here, so 85% of its 7-night mean stands in for Garmin's lower bound.
+  const hrvLow = ring ? night!.hrv! < ringHrv! * 0.85 : d.baseline_low != null && d.hrv != null && d.hrv < d.baseline_low;
+  const flags = source
+    ? [hrvLow && "HRV below baseline", rest! >= Math.round(restBase!) + 5 && "resting HR up by at least 5 bpm"].filter(Boolean)
+    : [];
   const heart = [
-    baseline != null && d.resting != null && `Resting HR ${d.resting} bpm vs ${baseline} over the prior week`,
-    d.baseline_low != null && d.hrv != null && `HRV ${d.hrv} ms vs a Garmin lower bound of ${d.baseline_low}`,
-    night && `Oura overnight minimum ${display("resting", night.resting)}, HRV ${display("hrv", night.hrv)}`,
+    source ? (flags.length ? flags.join(" and ") : "No flag") + ` (judged on ${source})` : "Too little baseline data to compare",
+    night && `Oura overnight minimum ${display("resting", night.resting)}, HRV ${display("hrv", night.hrv)}` +
+      (ringRest != null ? ` vs ${Math.round(ringRest)} bpm and ${Math.round(ringHrv ?? 0)} ms over its last 7 nights` : ""),
+    watchRest != null && d.resting != null && `Garmin resting HR ${d.resting} bpm vs ${Math.round(watchRest)} over the prior week`,
+    d.baseline_low != null && d.hrv != null && `Garmin HRV ${d.hrv} ms vs its lower bound of ${d.baseline_low}`,
   ].filter(Boolean);
-  const compared = heart.length > (night ? 1 : 0);
-  const flags = [low && "HRV below baseline", elevated && "resting HR up by at least 5 bpm"].filter(Boolean);
-  const verdict = flags.length
-    ? flags.join(" and ")
-    : compared
-      ? "No flag on the available readings"
-      : "Too little baseline data to compare";
-  const head = [d.sleepScore, night?.score, d.stress == null ? null : 100 - d.stress].filter((v) => v != null);
-  const energy = [d.battery, d.readiness, night?.readiness].filter((v) => v != null);
+
+  const sleepScore = night?.score ?? d.sleepScore;
+  const head = lowest([sleepScore, d.stress == null ? null : 100 - d.stress]);
+
+  const watchReady = average([d.readiness, d.battery]);
+  const ready = average([watchReady, night?.readiness]);
+  const aura = ready == null ? null : Math.round(ready - Math.abs(night?.temperature ?? 0) * 15);
+
   const load = weeklyLoad(days),
-    prior = weeklyLoad(days.slice(0, -7));
-  const aura = energy.length
-    ? Math.round(energy.reduce((a, b) => a + b) / energy.length) - Math.abs(night?.temperature ?? 0) * 15
-    : null;
+    lastWeek = weeklyLoad(days.slice(0, -7));
+
+  // Legs: today's leg workouts count in full, yesterday's at half.
+  // ponytail: fixed load cut-offs (150 / 60); tune once real Garmin loads are visible on the map.
+  const yesterday = days.at(-2)?.day;
+  const strain = activities
+    .filter((a) => legWork.test(a.type))
+    .reduce((sum, a) => {
+      const date = a.date.slice(0, 10);
+      const work = a.training_load ?? a.duration_min ?? 0;
+      return sum + (date === d.day ? work : date === yesterday ? work / 2 : 0);
+    }, 0);
+  const legCap = strain >= 150 ? 45 : strain >= 60 ? 70 : null;
+
+  const scores = Object.fromEntries(
+    muscles.map((m) => [m, (groups.Legs as readonly string[]).includes(m) ? lowest([tonal?.readiness[m], legCap]) : tonal?.readiness[m] ?? null]),
+  ) as Record<Muscle, number | null>;
+
   const status = {
-    Head: grade(head.length ? Math.min(...head) : null),
-    Heart: flags.length ? "Recover" : compared ? "Ready" : "Missing",
+    Head: grade(head),
+    Heart: flags.length ? "Recover" : source ? "Ready" : "Missing",
     Energy: grade(aura),
-    Cardio: load == null || !prior ? "Missing" : load > prior * 1.3 ? "Recover" : load > prior ? "Steady" : "Ready",
+    Cardio: load == null || !lastWeek ? "Missing" : load > lastWeek * 1.3 ? "Recover" : load > lastWeek ? "Steady" : "Ready",
+    ...Object.fromEntries(muscles.map((m) => [m, grade(scores[m])])),
   } as Record<Region, ReturnType<typeof grade>>;
-  for (const m of muscles) status[m] = grade(tonal?.readiness[m]);
+
   const reasons = {
-    Heart: [verdict, ...heart].join(". ") + ".",
-    Head: `Garmin sleep ${display("sleep", d.sleep)} · score ${d.sleepScore ?? "—"} · stress ${d.stress ?? "—"}. Oura sleep score ${night?.score ?? "—"}.`,
-    Energy: `Readiness ${d.readiness ?? "—"} · Body Battery ${d.battery ?? "—"}. Oura temperature deviation ${night?.temperature == null ? "—" : night.temperature + " °C"}.`,
-    Cardio: `Seven-day load was ${load ?? "—"}, compared with ${prior ?? "—"} the week before.`,
+    Heart: heart.join(". ") + ".",
+    Head: `Sleep score ${sleepScore ?? "—"}${night?.score != null ? " (Oura)" : d.sleepScore != null ? " (Garmin)" : ""} · stress ${d.stress ?? "—"}. Garmin sleep ${display("sleep", d.sleep)}${night?.score != null && d.sleepScore != null ? `, Garmin score ${d.sleepScore}` : ""}.`,
+    Energy: `Garmin readiness ${d.readiness ?? "—"} · Body Battery ${d.battery ?? "—"} · Oura readiness ${night?.readiness ?? "—"}, one vote per device. Oura temperature deviation ${night?.temperature == null ? "—" : night.temperature + " °C"}.`,
+    Cardio: `Seven-day load was ${load ?? "—"}, compared with ${lastWeek ?? "—"} the week before.`,
+    Legs: legCap == null
+      ? "No hard Garmin leg workout in the last two days."
+      : `Garmin leg workouts in the last two days add up to load ${Math.round(strain)}, so legs are capped at ${legCap}.`,
   };
-  return { status, reasons, load, aura };
+  return { status, reasons, scores, load, aura };
 }
 
 export function bodyAnswer(topic: Topic, state: ReturnType<typeof bodyState>, tonal?: TonalStatus) {
@@ -113,16 +162,16 @@ export function bodyAnswer(topic: Topic, state: ReturnType<typeof bodyState>, to
         : [topic as Muscle];
   const regions = topic === "Ready" && !tonal ? [...muscles] : [...list];
   let text: string;
-  if (!tonal) {
+  if (!tonal && topic !== "Legs") {
     text = "Tonal is unavailable.";
   } else if (topic === "Ready") {
     text =
       list.length === 1 ? "One muscle group scored at least 80." : `${list.length} muscle groups scored at least 80.`;
   } else {
-    const scores = list.map((m) => tonal.readiness[m]).filter((v) => v != null);
+    const scores = list.map((m) => state.scores[m]).filter((v) => v != null);
     if (!scores.length) text = "No current Tonal score.";
     else if (list.length === 1) text = `Current readiness is ${scores[0]} out of 100.`;
     else text = `Current readiness ranges from ${Math.min(...scores)} to ${Math.max(...scores)}.`;
   }
-  return { regions, text: topic === "Legs" ? text + " " + state.reasons.Cardio : text };
+  return { regions, text: topic === "Legs" ? `${text} ${state.reasons.Legs} ${state.reasons.Cardio}` : text };
 }

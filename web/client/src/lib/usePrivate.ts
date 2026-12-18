@@ -33,17 +33,17 @@ export function usePrivate(day: string, count: number) {
   useLayoutEffect(() => {
     const controller = new AbortController();
     setOuraError(false);
-    // Wait for a fling to settle. Only an explicit comparison requests extra nights.
+    // Wait for a fling to settle. One request covers the day, its 7-night baseline and any comparison window.
+    const span = Math.min(Math.max(count, 8), 31);
+    const range = Array.from({ length: span }, (_, i) => addDays(day, -i));
     const timer = setTimeout(async () => {
+      if (range.every((date) => date in nights)) return;
       try {
-        for (let i = 0; i < count; i++) {
-          const date = addDays(day, -i);
-          if (date in nights) continue;
-          const night = await read<OuraNight | null>("oura?date=" + date, controller);
-          if (controller.signal.aborted) return;
-          setNights((previous) => ({ ...previous, [date]: night }));
-        }
-      } catch (e) {
+        const list = await read<OuraNight[]>(`oura?date=${day}&days=${span}`, controller);
+        if (controller.signal.aborted) return;
+        const found = Object.fromEntries(list.map((n) => [n.day, n]));
+        setNights((previous) => ({ ...previous, ...Object.fromEntries(range.map((date) => [date, found[date] ?? null])) }));
+      } catch {
         if (!controller.signal.aborted) setOuraError(true);
       }
     }, 180);
