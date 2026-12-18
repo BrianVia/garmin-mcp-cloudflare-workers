@@ -5,6 +5,9 @@ compatibility_date = "2026-09-12"
 routes = [
   { pattern = "garmin.brianvia.com", custom_domain = true }
 ]
+# Only garmin.brianvia.com, which Cloudflare Access guards. No workers.dev or preview URLs around it.
+workers_dev = false
+preview_urls = false
 
 [triggers]
 crons = ["15,45 * * * *"]
@@ -26,6 +29,8 @@ run_worker_first = ["/api/*", "/sync", "/sync/*", "/mcp", "/mcp/*", "/brief"]
 
 # Garmin is read over REST through home/proxy.py on via-server, so requests leave from the home IP. See USAGE.md.
 [vars]
+ACCESS_TEAM = "bvia-solutions.cloudflareaccess.com"
+ACCESS_AUD = "cafa47766508a89c15edf418b7fb088b7892a3dfbf9a71bb155e0526f55441ca"
 GARMIN_PROXY_URL = "http://garmin-home"
 
 # The private route to it: a Workers VPC service on via-server's Cloudflare Tunnel, with no public hostname.

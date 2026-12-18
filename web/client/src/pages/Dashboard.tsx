@@ -76,7 +76,7 @@ export function Dashboard() {
   const coach = useCoach(() => setMonth(false));
   const q = coach.question;
   const devices = usePrivate(day, typeof q === "object" && q.oura ? q.days : 1);
-  const { tonal, night, locked, tonalMessage, ouraMessage } = devices;
+  const { tonal, night, tonalMessage, ouraMessage } = devices;
   function pick(date: string) {
     if (date > today || date < "1970-01-01") return false;
     setAnchor(rulerEnd(end, date, today));
@@ -103,7 +103,7 @@ export function Dashboard() {
       /run|walk|hik|cycl|bik|swim|row|cardio|elliptical|stair|ski|aerobic/i.test(a.type),
   );
   const last = latest?.[0];
-  const state = d && bodyState(days, night, tonal, locked);
+  const state = d && bodyState(days, night, tonal);
   const highlights: Region[] =
     !q || !state
       ? []
@@ -113,7 +113,7 @@ export function Dashboard() {
   const [prefix, phrase] = d ? verdict(d) : [];
   const lastLift = tonal?.recent[0]?.at.slice(0, 10);
   const message =
-    devices.error || (!locked && [tonalMessage, ouraMessage].filter((s) => s && !s.startsWith("Loading")).join(" · "));
+    [tonalMessage, ouraMessage].filter((s) => s && !s.startsWith("Loading")).join(" · ");
   return (
     <>
       <div class="dates glass">
@@ -147,10 +147,6 @@ export function Dashboard() {
           </button>
         )}
       </div>
-      <button class="oura glass" onClick={() => (locked ? open("Unlock") : devices.lock())}>
-        <Icon name="lock" size={15} />
-        {locked ? "Oura & Tonal" : "Lock"}
-      </button>
       <div ref={wall} class="window glass">
         {message && <div role="alert">{message}</div>}
         {d && state && data ? (

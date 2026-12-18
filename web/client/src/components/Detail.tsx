@@ -15,7 +15,7 @@ export interface Activity {
   type: string;
 }
 
-export type Panel = Region | "Unlock" | "Muscles";
+export type Panel = Region | "Muscles";
 type Props = {
   panel: Panel;
   days: Day[];
@@ -35,14 +35,10 @@ export function Detail({ panel, days, state, devices, activities, close, open }:
     return () => window.removeEventListener("pagehide", hide);
   }, []);
   const d = days.at(-1)!;
-  const { locked, tonal, night, ouraMessage, tonalMessage } = devices;
-  const muscle = panel !== "Unlock" && !(panel in signals);
+  const { tonal, night, ouraMessage, tonalMessage } = devices;
+  const muscle = !(panel in signals);
   const label =
-    panel === "Unlock"
-      ? "Oura & Tonal"
-      : panel === "Muscles"
-        ? "Muscle readiness"
-        : panel + " · " + state.status[panel];
+    panel === "Muscles" ? "Muscle readiness" : panel + " · " + state.status[panel];
   const sleepTime = (seconds: number | null) => (seconds == null ? "—" : formatMinutes(Math.round(seconds / 60)));
   function system(region: System) {
     return (
@@ -141,28 +137,7 @@ export function Detail({ panel, days, state, devices, activities, close, open }:
         </button>
         <p>{muscle ? "Tonal · Current only" : formatDateFull(d.day)}</p>
         <h2 id="detail-title">{label}</h2>
-        {panel === "Unlock" ? (
-          <form
-            autoComplete="off"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const field = e.currentTarget.querySelector("input")!;
-              const key = field.value.trim();
-              field.value = "";
-              if (key) {
-                devices.unlock(key);
-                dialog.current?.close();
-              }
-            }}
-          >
-            <p>One unlock for both devices. Your bearer stays in memory until you lock or leave this dashboard.</p>
-            <label>
-              Garmin MCP bearer
-              <input required type="password" autoComplete="off" spellcheck={false} />
-            </label>
-            <button class="primary">Unlock</button>
-          </form>
-        ) : panel === "Muscles" ? (
+        {panel === "Muscles" ? (
           <>
             <p>Ready 80–100 · Steady 50–79 · Recover 0–49</p>
             {muscles.map((r) => (
@@ -217,11 +192,6 @@ export function Detail({ panel, days, state, devices, activities, close, open }:
           </>
         ) : (
           system(panel as System)
-        )}
-        {locked && panel !== "Unlock" && (
-          <button class="primary" onClick={() => open("Unlock")}>
-            Unlock Oura &amp; Tonal
-          </button>
         )}
       </div>
     </dialog>

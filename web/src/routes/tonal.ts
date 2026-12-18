@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { authorized } from "../auth";
+import { owner } from "../auth";
 import type { Env } from "../server";
 
 const readiness = z.record(z.string(), z.number());
@@ -59,7 +59,7 @@ export type TonalStatus = Awaited<ReturnType<typeof readTonal>>;
 export const tonalRoutes = new Hono<Env>();
 tonalRoutes.get("/", async (c) => {
   c.header("Cache-Control", "private, no-store");
-  if (!(await authorized(c.req.header("Authorization"), c.env.MCP_BEARER))) {
+  if (!(await owner(c.req, c.env))) {
     return c.json({ error: "Unauthorized" }, 401);
   }
   try {

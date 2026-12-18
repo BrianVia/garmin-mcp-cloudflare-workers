@@ -26,6 +26,9 @@ export type Bindings = {
   /** Encrypts the Garmin cookies in D1. */
   SESSION_KEY?: string;
   MCP_BEARER: string;
+  /** Cloudflare Access team domain and the Garmin Health app audience tag. Public values. */
+  ACCESS_TEAM?: string;
+  ACCESS_AUD?: string;
   SYNC_TOKEN?: string;
   SLACKPIPES_WEBHOOK?: string;
 };

@@ -138,7 +138,7 @@ export function Answer({
   open: (region: Region) => void;
 }) {
   const q = coach.question!;
-  const { nights, tonal, locked, ouraMessage } = devices;
+  const { nights, tonal, ouraMessage } = devices;
   function content(q: Ask) {
     if (typeof q === "string") {
       const { text, regions } = bodyAnswer(q, state, tonal);
@@ -159,7 +159,7 @@ export function Answer({
         </>
       );
     }
-    if (q.oura && (locked || ouraMessage === "Oura unavailable"))
+    if (q.oura && ouraMessage === "Oura unavailable")
       return <p>{ouraMessage}. Check Oura &amp; Tonal access.</p>;
     if (q.oura && days.slice(-q.days).some((d) => !(d.day in nights))) return <p>Matching Oura nights…</p>;
     const rows = series(

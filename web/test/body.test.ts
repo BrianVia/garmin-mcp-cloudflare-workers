@@ -31,9 +31,9 @@ test("distinguishes missing values, locked muscles, and current Tonal scores", (
     battery: 80,
     readiness: 80,
   }));
-  expect(bodyState(days).status.Chest).toBe("Locked");
+  expect(bodyState(days).status.Chest).toBe("Missing");
   const tonal = { readiness: { Chest: 45, Calves: 96 } };
-  const state = bodyState(days, { temperature: 1, score: 83 }, tonal, false);
+  const state = bodyState(days, { temperature: 1, score: 83 }, tonal);
   expect(state.status).toMatchObject({
     Chest: "Recover",
     Quads: "Missing",

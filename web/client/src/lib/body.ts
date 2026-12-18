@@ -59,7 +59,7 @@ export function weeklyLoad(days: Day[]) {
   return values.length ? Math.round(values.reduce((sum, n) => sum + n, 0)) : null;
 }
 
-export function bodyState(days: Day[], night?: OuraNight, tonal?: TonalStatus, locked = !tonal) {
+export function bodyState(days: Day[], night?: OuraNight, tonal?: TonalStatus) {
   const d = days.at(-1)!;
   const rest = days
     .slice(-8, -1)
@@ -92,8 +92,8 @@ export function bodyState(days: Day[], night?: OuraNight, tonal?: TonalStatus, l
     Heart: flags.length ? "Recover" : compared ? "Ready" : "Missing",
     Energy: grade(aura),
     Cardio: load == null || !prior ? "Missing" : load > prior * 1.3 ? "Recover" : load > prior ? "Steady" : "Ready",
-  } as Record<Region, ReturnType<typeof grade> | "Locked">;
-  for (const m of muscles) status[m] = locked ? "Locked" : grade(tonal?.readiness[m]);
+  } as Record<Region, ReturnType<typeof grade>>;
+  for (const m of muscles) status[m] = grade(tonal?.readiness[m]);
   const reasons = {
     Heart: [verdict, ...heart].join(". ") + ".",
     Head: `Garmin sleep ${display("sleep", d.sleep)} · score ${d.sleepScore ?? "—"} · stress ${d.stress ?? "—"}. Oura sleep score ${night?.score ?? "—"}.`,
@@ -114,7 +114,7 @@ export function bodyAnswer(topic: Topic, state: ReturnType<typeof bodyState>, to
   const regions = topic === "Ready" && !tonal ? [...muscles] : [...list];
   let text: string;
   if (!tonal) {
-    text = state.status.Chest === "Locked" ? "Unlock Tonal to see current muscle readiness." : "Tonal is unavailable.";
+    text = "Tonal is unavailable.";
   } else if (topic === "Ready") {
     text =
       list.length === 1 ? "One muscle group scored at least 80." : `${list.length} muscle groups scored at least 80.`;
